@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.next/
+.env
+.env.*
+!.env.example
+apps/api/src/generated/
+__pycache__/
+.venv/
+*.log
+# client documents
+*.pdf
+*.tsbuildinfo
+next-env.d.ts
+.storage/
+.pytest_cache/
+gemini-check/

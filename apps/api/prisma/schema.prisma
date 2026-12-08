@@ -1,0 +1,505 @@
+// All money is stored as integer paise. Rates are basis points (100 bps = 1%).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Identity ─────────────
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String?    @unique
+  phone        String?    @unique
+  name         String?
+  passwordHash String?
+  role         Role       @default(CUSTOMER)
+  status       UserStatus @default(ACTIVE)
+  // Admin accounts must enrol TOTP before any admin endpoint is usable.
+  totpSecretEnc String?
+  totpEnabledAt DateTime?
+  totpLastStep  Int? // blocks reuse of a one-time code
+  failedLogins  Int       @default(0)
+  lockedUntil   DateTime?
+
+  referralCode String  @unique
+  // Set once at sign-up and never changed. One level only.
+  referredById String? @db.Uuid
+  referredBy   User?   @relation("Referral", fields: [referredById], references: [id])
+  referrals    User[]  @relation("Referral")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions          Session[]
+  deviceTokens      DeviceToken[]
+  wallet            CreditWallet?
+  creditEntries     CreditEntry[]
+  subscriptions     Subscription[]
+  payments          Payment[]
+  projects          VideoProject[]
+  assets            Asset[]
+  commissionEntries CommissionEntry[] @relation("Beneficiary")
+  generatedEntries  CommissionEntry[] @relation("SourceUser")
+  payoutProfile     PayoutProfile?
+  payouts           Payout[]
+  billingProfile    BillingProfile?
+
+  @@index([referredById])
+}
+
+// Rotating refresh tokens. Reuse of a rotated token revokes the whole family.
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId  String    @db.Uuid
+  tokenHash String    @unique
+  mfa       Boolean   @default(false)
+  expiresAt DateTime
+  rotatedAt DateTime?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model DeviceToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fcmToken  String   @unique
+  platform  String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// ───────────── Plans, billing, credits ─────────────
+
+model Plan {
+  id               String   @id @default(uuid()) @db.Uuid
+  code             String   @unique
+  name             String
+  pricePaise       Int
+  gstRateBps       Int      @default(1800)
+  monthlyCredits   Int
+  dailyVideoLimit  Int
+  maxResolution    String   @default("720p")
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+
+  subscriptions Subscription[]
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+}
+
+model Subscription {
+  id                     String             @id @default(uuid()) @db.Uuid
+  userId                 String             @db.Uuid
+  user                   User               @relation(fields: [userId], references: [id])
+  planId                 String             @db.Uuid
+  plan                   Plan               @relation(fields: [planId], references: [id])
+  status                 SubscriptionStatus @default(PENDING)
+  // Terms agreed at sign-up; editing a plan never changes existing subscribers.
+  pricePaise             Int
+  gstRateBps             Int
+  monthlyCredits         Int
+  cashfreeSubscriptionId String?            @unique
+  checkoutSessionId      String?
+  currentPeriodEnd       DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  payments Payment[]
+
+  @@index([userId])
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+model Payment {
+  id                String        @id @default(uuid()) @db.Uuid
+  userId            String        @db.Uuid
+  user              User          @relation(fields: [userId], references: [id])
+  subscriptionId    String?       @db.Uuid
+  subscription      Subscription? @relation(fields: [subscriptionId], references: [id])
+  status            PaymentStatus @default(PENDING)
+  amountPaise       Int // gross, including GST
+  taxPaise          Int // GST portion of amountPaise
+  cashfreePaymentId String        @unique
+  paymentRef        String? // Cashfree "payment_id", needed to refund
+  paidAt            DateTime?
+  createdAt         DateTime      @default(now())
+
+  refunds           Refund[]
+  invoices          Invoice[]
+  commissionEntries CommissionEntry[]
+
+  @@index([userId])
+}
+
+enum RefundStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model Refund {
+  id               String       @id @default(uuid()) @db.Uuid
+  paymentId        String       @db.Uuid
+  payment          Payment      @relation(fields: [paymentId], references: [id])
+  amountPaise      Int
+  status           RefundStatus @default(SUCCESS)
+  cashfreeRefundId String       @unique // the "refund_id" we send
+  createdAt        DateTime     @default(now())
+
+  commissionEntry CommissionEntry?
+  creditNote      Invoice?
+
+  @@index([paymentId])
+}
+
+enum InvoiceKind {
+  INVOICE
+  CREDIT_NOTE
+}
+
+// Immutable: `data` is a snapshot of seller, buyer and tax at the time of issue.
+model Invoice {
+  id        String      @id @default(uuid()) @db.Uuid
+  kind      InvoiceKind @default(INVOICE)
+  number    String      @unique // consecutive per series and financial year
+  paymentId String      @db.Uuid
+  payment   Payment     @relation(fields: [paymentId], references: [id])
+  refundId  String?     @unique @db.Uuid
+  refund    Refund?     @relation(fields: [refundId], references: [id])
+  data      Json
+  issuedAt  DateTime    @default(now())
+
+  // one INVOICE per payment is enforced by a partial index in the migration
+  @@index([paymentId])
+}
+
+model InvoiceCounter {
+  series String @id // e.g. "INV:2026-27"
+  last   Int    @default(0)
+}
+
+// The business selling the subscriptions. Single row (id = 1).
+model InvoiceSettings {
+  id        Int    @id @default(1)
+  legalName String @default("")
+  address   String @default("")
+  gstin     String @default("") // blank = not GST registered, no tax charged
+  stateCode String @default("27")
+  sac       String @default("998314")
+  prefix    String @default("AV")
+}
+
+model BillingProfile {
+  userId    String @id @db.Uuid
+  user      User   @relation(fields: [userId], references: [id])
+  name      String
+  phone     String
+  stateCode String
+  gstin     String @default("")
+}
+
+model CreditWallet {
+  userId    String   @id @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  balance   Int      @default(0) // CHECK (balance >= 0) in migration
+  updatedAt DateTime @updatedAt
+}
+
+enum CreditReason {
+  PLAN_GRANT
+  RENDER_DEBIT
+  RENDER_REFUND
+  ADMIN_ADJUSTMENT
+}
+
+// Append-only.
+model CreditEntry {
+  id             String       @id @default(uuid()) @db.Uuid
+  userId         String       @db.Uuid
+  user           User         @relation(fields: [userId], references: [id])
+  delta          Int
+  reason         CreditReason
+  idempotencyKey String       @unique
+  createdAt      DateTime     @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// ───────────── Video pipeline ─────────────
+
+model Asset {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  user        User     @relation(fields: [userId], references: [id])
+  r2Key       String   @unique
+  contentType String
+  sizeBytes   Int
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}
+
+model VideoProject {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  user           User     @relation(fields: [userId], references: [id])
+  title          String
+  brief          Json
+  language       String   @default("en")
+  targetSeconds  Int // 30–60
+  aspectRatio    String   @default("9:16")
+  assetIds       String[] @default([])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  scripts Script[]
+
+  @@index([userId, createdAt])
+}
+
+model Script {
+  id         String       @id @default(uuid()) @db.Uuid
+  projectId  String       @db.Uuid
+  project    VideoProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version    Int
+  scenes     Json // { style, scenes: [{ visual, voiceover, overlayText, seconds }] }
+  approvedAt DateTime?
+  createdAt  DateTime     @default(now())
+
+  renders RenderJob[]
+
+  @@unique([projectId, version])
+}
+
+enum Resolution {
+  P360
+  P720
+  P1080
+}
+
+enum JobStatus {
+  QUEUED
+  GENERATING
+  STITCHING
+  COMPLETED
+  FAILED
+  BLOCKED // content safety filter
+}
+
+model RenderJob {
+  id          String     @id @default(uuid()) @db.Uuid
+  userId      String     @db.Uuid
+  scriptId    String     @db.Uuid
+  script      Script     @relation(fields: [scriptId], references: [id])
+  resolution  Resolution
+  status      JobStatus  @default(QUEUED)
+  creditCost  Int
+  attempts    Int        @default(0) // stitch attempts
+  leaseUntil  DateTime? // set while a worker is on this job
+  outputKey   String?
+  error       String?
+  createdAt   DateTime   @default(now())
+  completedAt DateTime?
+
+  clips Clip[]
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+// One Gemini generation request. Provider quota is consumed per clip.
+model Clip {
+  id          String    @id @default(uuid()) @db.Uuid
+  jobId       String    @db.Uuid
+  job         RenderJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  position    Int
+  seconds     Int
+  visual      String
+  voiceover   String
+  overlayText String
+  status      JobStatus @default(QUEUED)
+  providerRef String?
+  r2Key       String?
+  attempts    Int       @default(0)
+  requestedAt DateTime?
+
+  @@unique([jobId, position])
+}
+
+// Every call made to the video model, including retries: that is what quota counts.
+model GenerationRequest {
+  id        String   @id @default(uuid()) @db.Uuid
+  clipId    String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// Single row (id = 1), editable by admins.
+model PipelineConfig {
+  id                     Int      @id @default(1)
+  enabled                Boolean  @default(true)
+  creditsPerSecond360    Int      @default(1)
+  creditsPerSecond720    Int      @default(3)
+  creditsPerSecond1080   Int      @default(5)
+  dailyRenderLimit       Int      @default(10) // per user, until plans exist
+  dailyScriptLimit       Int      @default(20) // per user
+  providerDailyLimit     Int      @default(40) // Google Tier 1
+  providerPerMinuteLimit Int      @default(8)
+  updatedAt              DateTime @updatedAt
+}
+
+// ───────────── Referrals and payouts ─────────────
+
+// Single row (id = 1), editable by admins. Have a CA confirm the TDS values.
+model ReferralConfig {
+  id                    Int      @id @default(1)
+  enabled               Boolean  @default(false)
+  commissionBps         Int      @default(0) // of the amount excluding GST
+  maxPaymentsPerReferee Int? // null = every renewal
+  holdDays              Int      @default(14) // refund window before money is withdrawable
+  minPayoutPaise        Int      @default(50000)
+  tdsRateBps            Int      @default(200)
+  tdsThresholdPaise     Int      @default(2000000) // per tax year
+  updatedAt             DateTime @updatedAt
+}
+
+enum CommissionKind {
+  COMMISSION
+  REVERSAL
+}
+
+// Append-only, signed. A refund adds a negative entry, so money already paid
+// out is recovered from later earnings.
+model CommissionEntry {
+  id            String         @id @default(uuid()) @db.Uuid
+  beneficiaryId String         @db.Uuid
+  beneficiary   User           @relation("Beneficiary", fields: [beneficiaryId], references: [id])
+  sourceUserId  String         @db.Uuid
+  sourceUser    User           @relation("SourceUser", fields: [sourceUserId], references: [id])
+  paymentId     String         @db.Uuid
+  payment       Payment        @relation(fields: [paymentId], references: [id])
+  refundId      String?        @unique @db.Uuid
+  refund        Refund?        @relation(fields: [refundId], references: [id])
+  kind          CommissionKind
+  amountPaise   Int
+  availableAt   DateTime
+  payoutId      String?        @db.Uuid
+  payout        Payout?        @relation(fields: [payoutId], references: [id])
+  createdAt     DateTime       @default(now())
+
+  // one COMMISSION per payment is enforced by a partial index in the migration
+  @@index([beneficiaryId, payoutId, availableAt])
+  @@index([paymentId])
+}
+
+// Bank and UPI details live only at Cashfree; we keep the beneficiary id.
+model PayoutProfile {
+  userId                String    @id @db.Uuid
+  user                  User      @relation(fields: [userId], references: [id])
+  legalName             String
+  panEncrypted          String
+  panHash               String    @unique // one PAN = one earner, so the TDS threshold cannot be split
+  panLast4              String
+  cashfreeBeneficiaryId String    @unique
+  accountMasked         String
+  verifiedAt            DateTime?
+  updatedAt             DateTime  @updatedAt
+}
+
+enum PayoutStatus {
+  REQUESTED
+  APPROVED
+  PROCESSING
+  PAID
+  REJECTED
+  FAILED
+  REVERSED
+}
+
+model Payout {
+  id            String       @id @default(uuid()) @db.Uuid // also the Cashfree transfer id
+  userId        String       @db.Uuid
+  user          User         @relation(fields: [userId], references: [id])
+  status        PayoutStatus @default(REQUESTED)
+  grossPaise    Int
+  tdsPaise      Int          @default(0)
+  netPaise      Int
+  taxYear       String? // set at approval, e.g. "2026-27"
+  entryIds      String[] // kept as history even if the payout fails
+  approvedById  String?      @db.Uuid
+  approvedAt    DateTime?
+  paidAt        DateTime?
+  bankReference String?
+  failureReason String?
+  sentAt        DateTime? // when the transfer was last sent to Cashfree
+  providerStatus String? // Cashfree's last answer, for admins
+  leaseUntil    DateTime? // set while a send or cancel is running
+  createdAt     DateTime     @default(now())
+
+  entries CommissionEntry[]
+
+  // one open payout per user is enforced by a partial index in the migration
+  @@index([userId, taxYear])
+  @@index([status, createdAt])
+}
+
+// ───────────── Operations ─────────────
+
+// Raw provider webhooks, de-duplicated before processing.
+model WebhookEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  provider    String
+  eventKey    String
+  payload     Json
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([provider, eventKey])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @db.Uuid
+  action    String
+  target    String
+  detail    Json?
+  createdAt DateTime @default(now())
+
+  @@index([target])
+  @@index([createdAt])
+}

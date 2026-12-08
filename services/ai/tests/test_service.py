@@ -1,0 +1,74 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from app.stitch import overlay_file, probe
+
+TOKEN = "t" * 40
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("AI_SERVICE_TOKEN", TOKEN)
+    monkeypatch.setenv("AI_PROVIDER", "fake")
+    monkeypatch.setenv("STORAGE", "local")
+    monkeypatch.setenv("STORAGE_DIR", str(tmp_path))
+    monkeypatch.delenv("APP_ENV", raising=False)
+    from app.main import create_app
+
+    return TestClient(create_app())
+
+
+def clip(key: str, visual: str = "a shop") -> dict:
+    return {
+        "style": "warm", "visual": visual, "voiceover": "नमस्कार", "language": "mr", "seconds": 3,
+        "resolution": "360p", "aspect_ratio": "9:16", "output_key": key,
+    }
+
+
+def test_requires_the_service_token(client):
+    assert client.post("/v1/clips", json=clip("a/1.mp4")).status_code == 401
+
+
+def test_refuses_keys_that_escape_the_storage_folder(client):
+    response = client.post("/v1/clips", json=clip("../outside.mp4"), headers=AUTH)
+    assert response.status_code == 422
+
+
+def test_reports_a_content_block(client):
+    response = client.post("/v1/clips", json=clip("a/1.mp4", "[block]"), headers=AUTH)
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "BLOCKED"
+
+
+def test_generates_and_stitches_with_marathi_text(client, tmp_path):
+    for n in (1, 2):
+        assert client.post("/v1/clips", json=clip(f"job/clip{n}.mp4", f"scene {n}"), headers=AUTH).status_code == 200
+    body = {
+        "clips": [{"key": f"job/clip{n}.mp4", "overlay_text": "आजच भेट द्या {\\b0}"} for n in (1, 2)],
+        "resolution": "360p", "aspect_ratio": "9:16", "output_key": "job/final.mp4",
+    }
+    response = client.post("/v1/stitch", json=body, headers=AUTH)
+    assert response.status_code == 200, response.text
+    assert response.json()["seconds"] == pytest.approx(6, abs=0.2)
+
+    streams = {s["codec_type"]: s for s in probe(tmp_path / "job/final.mp4")["streams"]}
+    assert (streams["video"]["width"], streams["video"]["height"]) == (360, 640)
+    assert streams["audio"]["sample_rate"] == "48000"
+
+
+def test_overlay_text_cannot_inject_formatting_commands():
+    text = overlay_file(["Sale {\\fs200}\nDialogue: x"], [3], 360, 640, "Noto Sans")
+    events = [line for line in text.splitlines() if line.startswith("Dialogue:")]
+    assert len(events) == 1
+    assert "{" not in events[0] and "\\" not in events[0]
+
+
+def test_production_refuses_the_fake_provider(monkeypatch):
+    monkeypatch.setenv("AI_SERVICE_TOKEN", TOKEN)
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("AI_PROVIDER", "fake")
+    from app.settings import load_settings
+
+    with pytest.raises(RuntimeError):
+        load_settings()
