@@ -20,8 +20,29 @@ export const transferId = (payoutId: string) => payoutId.replaceAll('-', '');
 export const payoutIdFrom = (id: string) =>
   /^[0-9a-f]{32}$/.test(id) ? id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5') : null;
 
-const FAILED_TEXT = 'The transfer did not go through. The amount is back in your balance; check your UPI ID.';
-const REVERSED_TEXT = 'The bank returned the money. The amount is back in your balance; check your UPI ID.';
+/** Status codes that say the UPI id or its account is the problem. */
+const WRONG_UPI_CODES = [
+  'INVALID_BENE_VPA', 'VPA_INVALID', 'INVALID_BENE_ACCOUNT_OR_IFSC', 'INVALID_ACCOUNT_FAIL',
+  'ACCOUNT_BLOCKED', 'NRE_ACCOUNT_FAIL', 'BENE_NOT_EXIST', 'BENE_BLACKLISTED',
+];
+/** Status codes that say the referrer's bank turned the money away. */
+const REFUSED_BY_BANK_CODES = [
+  'BENE', 'BENE_BANK_DECLINED', 'BENEFICIARY_BANK_OFFLINE', 'DEST_LIMIT_REACHED', 'RETURNED_FROM_BENEFICIARY',
+];
+
+/**
+ * What the referrer is told. Any other code, such as our Cashfree balance running
+ * out, is not theirs to fix; admins see the code itself in providerStatus.
+ */
+function failureText(status: string, statusCode = '') {
+  const what = status === 'REVERSED' ? 'The bank returned the money.' : 'The transfer did not go through.';
+  const next = WRONG_UPI_CODES.includes(statusCode)
+    ? 'Check your UPI ID, then request it again.'
+    : REFUSED_BY_BANK_CODES.includes(statusCode)
+      ? 'Your bank did not accept it. Try again in a day, or use a different UPI ID.'
+      : 'Please request it again later.';
+  return `${what} The amount is back in your balance. ${next}`;
+}
 
 const read = (db: Db, id: string) => db.payout.findUniqueOrThrow({ where: { id } });
 const note = (db: Db, id: string, providerStatus: string) =>
@@ -49,10 +70,10 @@ async function apply(db: Db, payoutId: string, transfer: TransferState, actorId?
     return transitionPayout(db, payoutId, 'PAID', { actorId, bankReference: utr });
   }
   if (status === 'REVERSED' && payout.status === 'PAID') {
-    return transitionPayout(db, payoutId, 'REVERSED', { actorId, reason: REVERSED_TEXT });
+    return transitionPayout(db, payoutId, 'REVERSED', { actorId, reason: failureText(status, statusCode) });
   }
   if ((failed || status === 'REVERSED') && payout.status === 'PROCESSING') {
-    return transitionPayout(db, payoutId, 'FAILED', { actorId, reason: FAILED_TEXT });
+    return transitionPayout(db, payoutId, 'FAILED', { actorId, reason: failureText(status, statusCode) });
   }
   return payout; // still with the bank
 }
@@ -134,7 +155,7 @@ export function abandonPayout(db: Db, gateway: PayoutGateway, payoutId: string, 
       throw new PayoutError('Cashfree has this transfer, so it cannot be cancelled here');
     }
     assertSettled(payout);
-    return transitionPayout(db, payoutId, 'FAILED', { actorId, reason: FAILED_TEXT });
+    return transitionPayout(db, payoutId, 'FAILED', { actorId, reason: failureText('FAILED') });
   });
 }
 

@@ -122,6 +122,19 @@ describe('sending', () => {
     expect((await read(id)).providerStatus).toBe('FAILED BENE_BANK_DECLINED');
   });
 
+  it.each([
+    ['INVALID_BENE_VPA', 'Check your UPI ID'],
+    ['BENE_BANK_DECLINED', 'Your bank did not accept it'],
+    ['INSUFFICIENT_BALANCE', 'request it again later'],
+    ['A_CODE_WE_DO_NOT_KNOW', 'request it again later'],
+  ])('tells the referrer what they can do about %s', async (statusCode, advice) => {
+    const { id, admin } = await approved();
+    bank.answer = { status: 'FAILED', statusCode };
+    const { failureReason } = await sendPayout(db, bank, id, admin.id);
+    expect(failureReason).toContain(advice);
+    expect(failureReason!.includes('UPI')).toBe(advice.includes('UPI') || statusCode === 'BENE_BANK_DECLINED');
+  });
+
   it('keeps the money reserved when the answer is lost, and does not pay twice', async () => {
     const { id, admin, referrer } = await approved();
     bank.lose = 'after';
