@@ -15,6 +15,8 @@ const registerBody = z.object({
   referralCode: z.string().trim().max(16).optional(),
 });
 const loginBody = z.object({ email, password: z.string().max(128), totp: z.string().max(6).optional() });
+const forgotBody = z.object({ email });
+const resetBody = z.object({ token: z.string().max(200), password: z.string().min(10).max(128) });
 const refreshBody = z.object({ refreshToken: z.string().max(200).optional() });
 const codeBody = z.object({ code: z.string().length(6) });
 
@@ -46,6 +48,20 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     return this.deliver(await this.auth.login(body.email, body.password, body.totp), client, response);
+  }
+
+  /** Answers the same whether or not the account exists. */
+  @Post('forgot-password')
+  @HttpCode(200)
+  async forgot(@Body(new Zod(forgotBody)) body: z.infer<typeof forgotBody>) {
+    await this.auth.requestPasswordReset(body.email);
+    return { ok: true };
+  }
+
+  @Post('reset-password')
+  @HttpCode(204)
+  reset(@Body(new Zod(resetBody)) body: z.infer<typeof resetBody>) {
+    return this.auth.resetPassword(body.token, body.password);
   }
 
   @Post('refresh')

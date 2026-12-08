@@ -1,3 +1,5 @@
+import { payoutUpdate } from '../email/messages.js';
+import { queueEmail } from '../email/outbox.js';
 import { withUserLock, type Db, type Tx } from '../db.js';
 import type { Payout, PayoutStatus } from '../generated/prisma/client.js';
 import { PayoutError } from './errors.js';
@@ -127,7 +129,7 @@ export async function transitionPayout(
     }
 
     await audit(tx, info.actorId, `payout.${to.toLowerCase()}`, payoutId, { from: payout.status });
-    return tx.payout.update({
+    const updated = await tx.payout.update({
       where: { id: payoutId },
       data: {
         status: to,
@@ -136,6 +138,10 @@ export async function transitionPayout(
         paidAt: to === 'PAID' ? new Date() : undefined,
       },
     });
+    if (to === 'PAID' || to === 'FAILED' || to === 'REJECTED' || to === 'REVERSED') {
+      await queueEmail(tx, userId, `payout:${payoutId}:${to}`, payoutUpdate(to, updated));
+    }
+    return updated;
   });
 }
 

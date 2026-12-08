@@ -10,7 +10,9 @@ import { config } from '../config.js';
 import type { PayoutGateway } from '../payouts/gateway.js';
 import { reconcilePayouts } from '../payouts/transfers.js';
 import type { Db } from '../db.js';
-import { DB, GATEWAY, PAYOUT_GATEWAY, STORAGE } from '../http/tokens.js';
+import { flushEmails } from '../email/outbox.js';
+import type { EmailSender } from '../email/sender.js';
+import { DB, EMAIL, GATEWAY, PAYOUT_GATEWAY, STORAGE } from '../http/tokens.js';
 import { Zod } from '../http/validation.js';
 import { RenderRunner } from './runner.js';
 import { LocalStorage, type Storage } from './storage.js';
@@ -30,7 +32,16 @@ export class TasksController {
     @Inject(DB) private readonly db: Db,
     @Inject(GATEWAY) private readonly gateway: PaymentGateway,
     @Inject(PAYOUT_GATEWAY) private readonly payouts: PayoutGateway,
+    @Inject(EMAIL) private readonly email: EmailSender,
   ) {}
+
+  /** Sends queued notification emails. Schedule every minute. */
+  @Post('email-sync')
+  @HttpCode(200)
+  emailSync(@Headers('x-task-secret') secret: string) {
+    assertTaskSecret(secret);
+    return flushEmails(this.db, this.email);
+  }
 
   /** Catches missed payout webhooks and bank returns. Schedule every 15 minutes. */
   @Post('payout-sync')

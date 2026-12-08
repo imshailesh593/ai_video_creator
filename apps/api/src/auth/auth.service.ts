@@ -1,11 +1,16 @@
-import { ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException, ConflictException, Inject, Injectable, ServiceUnavailableException, UnauthorizedException,
+} from '@nestjs/common';
 import { hash, verify } from 'argon2';
 import { SignJWT, jwtVerify } from 'jose';
 import { randomUUID } from 'node:crypto';
 import { config } from '../config.js';
 import type { Db } from '../db.js';
 import { Prisma, type User } from '../generated/prisma/client.js';
-import { DB } from '../http/tokens.js';
+import { passwordChanged, passwordReset } from '../email/messages.js';
+import { queueEmail } from '../email/outbox.js';
+import type { EmailSender } from '../email/sender.js';
+import { DB, EMAIL } from '../http/tokens.js';
 import { decrypt, encrypt, randomToken, referralCode, sha256 } from './crypto.js';
 import { newTotpSecret, verifyTotp } from './totp.js';
 
@@ -14,6 +19,9 @@ const REFRESH_MS = 30 * 86_400_000;
 const ADMIN_REFRESH_MS = 12 * 3_600_000;
 const MAX_FAILURES = 5;
 const LOCK_MS = 15 * 60_000;
+const RESET_MINUTES = 30;
+/** Stops someone from filling another person's inbox. */
+const RESET_COOLDOWN_MS = 2 * 60_000;
 
 export interface Tokens {
   accessToken: string;
@@ -27,7 +35,10 @@ export class AuthService {
   // Verified when the email is unknown, so response time does not reveal accounts.
   private readonly decoyHash = hash(randomToken());
 
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(EMAIL) private readonly email: EmailSender,
+  ) {}
 
   async register(input: { email: string; password: string; name: string; referralCode?: string }): Promise<Tokens> {
     const referrer = input.referralCode
@@ -100,6 +111,53 @@ export class AuthService {
   async logout(refreshToken: string): Promise<void> {
     const session = await this.db.session.findUnique({ where: { tokenHash: sha256(refreshToken) } });
     if (session) await this.revokeFamily(session.familyId);
+  }
+
+  /**
+   * Admins are left out on purpose: a stolen mailbox must not open the admin
+   * panel. Create a new admin with `npm run create-admin` instead.
+   */
+  async requestPasswordReset(email: string): Promise<void> {
+    if (this.email.mode === 'off') throw new ServiceUnavailableException('Password reset is not available yet');
+    const user = await this.db.user.findUnique({ where: { email } });
+    if (!user || user.status !== 'ACTIVE' || user.role === 'ADMIN') return;
+    const recent = await this.db.passwordReset.findFirst({
+      where: { userId: user.id, createdAt: { gt: new Date(Date.now() - RESET_COOLDOWN_MS) } },
+    });
+    if (recent) return;
+
+    const token = randomToken();
+    await this.db.passwordReset.create({
+      data: { userId: user.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + RESET_MINUTES * 60_000) },
+    });
+    try {
+      await this.email.send({ to: email, ...passwordReset(token, RESET_MINUTES) });
+    } catch (error) {
+      // Reporting it would reveal that the account exists. Let them ask again at once.
+      console.error('password reset email not sent', error);
+      await this.db.passwordReset.delete({ where: { tokenHash: sha256(token) } });
+    }
+  }
+
+  async resetPassword(token: string, password: string): Promise<void> {
+    const invalid = new BadRequestException('This link has expired or was already used. Ask for a new one.');
+    const tokenHash = sha256(token);
+    const passwordHash = await hash(password);
+
+    await this.db.$transaction(async (tx) => {
+      const claimed = await tx.passwordReset.updateMany({
+        where: { tokenHash, usedAt: null, expiresAt: { gt: new Date() } },
+        data: { usedAt: new Date() },
+      });
+      if (!claimed.count) throw invalid;
+      const { user } = await tx.passwordReset.findUniqueOrThrow({ where: { tokenHash }, include: { user: true } });
+      if (user.status !== 'ACTIVE' || user.role === 'ADMIN') throw invalid;
+
+      await tx.user.update({ where: { id: user.id }, data: { passwordHash, failedLogins: 0, lockedUntil: null } });
+      await tx.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await tx.passwordReset.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } });
+      await queueEmail(tx, user.id, `password:${tokenHash}`, passwordChanged());
+    });
   }
 
   async setupTotp(userId: string) {

@@ -49,6 +49,15 @@ For Cashfree set `PAYMENTS=cashfree-sandbox` (later `cashfree-production`), `CAS
 In the Cashfree dashboard add `https://<api>/webhooks/cashfree` under Developers → Webhooks → **Subscriptions**.
 Schedule `POST /internal/tasks/billing-sync` hourly with the `x-task-secret` header.
 
+## Email
+
+In development, `EMAIL=console` (the default) prints each email, reset links included, in the API log.
+
+For real delivery set `EMAIL=brevo`, `BREVO_API_KEY` and `EMAIL_FROM` (a sender verified in Brevo) in `apps/api/.env`.
+Set `WEB_URL` to the public web address, because links in emails use it. `EMAIL=off` turns email and password reset off.
+
+In production, schedule `POST /internal/tasks/email-sync` (header `x-task-secret`) every minute.
+
 ## Referral payouts
 
 Locally `PAYOUTS=fake`: approving a payout "pays" it at once; a UPI ID starting `failure@` fails. `PAYOUTS=off` closes payouts.

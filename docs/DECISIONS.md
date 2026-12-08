@@ -34,6 +34,14 @@
 - With no GSTIN in the settings, invoices show no tax.
 - `PAYMENTS=fake` (the default) simulates payments for development and is refused in production.
 
+## Email as built
+
+- Sent through Brevo (the SOW allows Brevo or SES). **Not yet called with a real account.**
+- Password reset links work once, for 30 minutes, and sign every device out. A new one can be asked for after 2 minutes.
+- Admin accounts cannot reset by email, so a stolen mailbox cannot open the admin panel. Create a new admin instead.
+- Customers are emailed about payments and refunds, videos ready or failed, payout results and password changes.
+- These are saved with the event and sent by a job, retried 5 times and dropped after two days. A repeat is possible if the process dies mid-send.
+
 ## Needs confirmation
 
 **Chartered accountant**
@@ -52,6 +60,7 @@
 - Whether unused credits should expire each month.
 - Cashfree sandbox keys, with Subscriptions enabled on the account.
 - Registered business name, address and GSTIN for invoices.
+- A Brevo account, API key, and a sender address on the client's domain with its DNS records.
 - Commission rate, hold period, minimum withdrawal.
 
 ## Video pipeline as built
@@ -79,8 +88,8 @@
 ## Not built yet
 
 - Payouts to bank accounts (UPI only), and TDS certificates / quarterly return export
-- Mobile OTP, email, password reset, 2FA recovery codes
-- Changing plan in one step, and emailing invoices
+- Mobile OTP, email address verification, push alerts, 2FA recovery codes
+- Changing plan in one step, and attaching invoice PDFs to emails
 - Android app (Flutter is not installed on the development machine)
 - Google Cloud deployment, backups, Cloudflare WAF; check client IP forwarding for rate limits behind the proxies
 - Cloud Tasks and R2 code is written but has not run against real accounts

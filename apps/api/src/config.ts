@@ -31,6 +31,12 @@ const schema = z.object({
   CASHFREE_PAYOUT_CLIENT_SECRET: z.string().default(''),
   CASHFREE_PAYOUT_PUBLIC_KEY: z.string().default(''), // PEM from the 2FA page; not needed with an IP whitelist
 
+  // console prints emails to the log and is for development only.
+  EMAIL: z.enum(['off', 'console', 'brevo']).default('console'),
+  BREVO_API_KEY: z.string().default(''),
+  EMAIL_FROM: z.string().default(''), // an address verified in Brevo
+  EMAIL_FROM_NAME: z.string().default('AI Video'),
+
   QUEUE: z.enum(['local', 'cloud-tasks']).default('local'),
   CLOUD_TASKS_QUEUE: z.string().default(''), // projects/P/locations/L/queues/Q
   API_INTERNAL_URL: z.string().default(''), // public URL of this service
@@ -45,5 +51,6 @@ export function config() {
   }
   if (isProduction() && env.PAYMENTS === 'fake') throw new Error('Production cannot use fake payments');
   if (isProduction() && env.PAYOUTS === 'fake') throw new Error('Production cannot use fake payouts (use PAYOUTS=off)');
+  if (isProduction() && env.EMAIL === 'console') throw new Error('Production cannot log emails (use brevo or off)');
   return env;
 }

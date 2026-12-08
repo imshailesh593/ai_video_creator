@@ -3,6 +3,8 @@
  * STITCHING → COMPLETED, or ends FAILED / BLOCKED with the credits returned.
  * Every function here is safe to run twice, because queues redeliver.
  */
+import { videoFailed, videoReady } from '../email/messages.js';
+import { queueEmail } from '../email/outbox.js';
 import { entitlement } from '../billing/billing.js';
 import { applyCreditsTx } from '../credits/credits.js';
 import { withUserLock, type Db } from '../db.js';
@@ -101,7 +103,10 @@ export async function createRender(db: Db, userId: string, scriptId: string, res
 
 /** Ends an unfinished job and returns its credits. */
 export async function failRender(db: Db, jobId: string, status: 'FAILED' | 'BLOCKED', error: string) {
-  const { userId, creditCost } = await db.renderJob.findUniqueOrThrow({ where: { id: jobId } });
+  const { userId, creditCost, script } = await db.renderJob.findUniqueOrThrow({
+    where: { id: jobId },
+    include: { script: { include: { project: true } } },
+  });
   await withUserLock(db, userId, async (tx) => {
     const ended = await tx.renderJob.updateMany({
       where: { id: jobId, status: { in: ACTIVE } },
@@ -114,6 +119,9 @@ export async function failRender(db: Db, jobId: string, status: 'FAILED' | 'BLOC
         reason: 'RENDER_REFUND',
         idempotencyKey: `render-refund:${jobId}`,
       });
+    }
+    if (ended.count) {
+      await queueEmail(tx, userId, `render:${jobId}`, videoFailed(script.project.title, script.project.id));
     }
   });
 }
@@ -190,9 +198,15 @@ export async function advanceRender(db: Db, ai: AiClient, jobId: string): Promis
         aspectRatio: project.aspectRatio,
         outputKey,
       });
-      await db.renderJob.updateMany({
-        where: { id: jobId, status: { in: ACTIVE } },
-        data: { status: 'COMPLETED', outputKey, completedAt: new Date(), leaseUntil: null },
+      await db.$transaction(async (tx) => {
+        const done = await tx.renderJob.updateMany({
+          where: { id: jobId, status: { in: ACTIVE } },
+          data: { status: 'COMPLETED', outputKey, completedAt: new Date(), leaseUntil: null },
+        });
+        if (done.count) {
+          const message = videoReady(project.title, job.resolution === 'P360', project.id);
+          await queueEmail(tx, job.userId, `render:${jobId}`, message);
+        }
       });
       return null;
     }

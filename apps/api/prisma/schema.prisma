@@ -59,6 +59,8 @@ model User {
   payoutProfile     PayoutProfile?
   payouts           Payout[]
   billingProfile    BillingProfile?
+  passwordResets    PasswordReset[]
+  emails            Email[]
 
   @@index([referredById])
 }
@@ -78,6 +80,34 @@ model Session {
 
   @@index([userId])
   @@index([familyId])
+}
+
+// Single use and short lived. Only the hash of the emailed token is kept.
+model PasswordReset {
+  tokenHash String    @id
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// Notification outbox. Nothing secret is stored here.
+model Email {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @db.Uuid
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dedupeKey     String    @unique
+  subject       String
+  body          String
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  sentAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([sentAt, nextAttemptAt])
 }
 
 model DeviceToken {

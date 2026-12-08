@@ -47,6 +47,11 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             autoComplete={signUp ? 'new-password' : 'current-password'}
           />
         </label>
+        {!signUp && (
+          <p className="text-right text-sm">
+            <Link className="text-indigo-600 underline" href="/forgot-password">Forgot password?</Link>
+          </p>
+        )}
         {signUp && (
           <label className="block">
             <span className="label">Referral code (optional)</span>

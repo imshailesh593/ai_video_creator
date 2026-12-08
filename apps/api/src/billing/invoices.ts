@@ -1,5 +1,7 @@
 import PDFDocument from 'pdfkit';
 import type { Tx } from '../db.js';
+import { invoiceIssued } from '../email/messages.js';
+import { queueEmail } from '../email/outbox.js';
 import { taxYear } from '../payouts/tds.js';
 
 export const STATE_NAMES: Record<string, string> = {
@@ -59,7 +61,7 @@ export async function issueInvoice(
   });
   const letter = input.kind === 'CREDIT_NOTE' ? 'C' : '';
   const number = `${input.prefix}${letter}/${year.slice(2)}/${String(last).padStart(6, '0')}`;
-  return tx.invoice.create({
+  const invoice = await tx.invoice.create({
     data: {
       kind: input.kind,
       number,
@@ -69,6 +71,10 @@ export async function issueInvoice(
       issuedAt: input.at,
     },
   });
+  const { userId } = await tx.payment.findUniqueOrThrow({ where: { id: input.paymentId } });
+  const { grossPaise, description } = input.data;
+  await queueEmail(tx, userId, `invoice:${invoice.id}`, invoiceIssued(input.kind, number, grossPaise, description));
+  return invoice;
 }
 
 const money = (paise: number) =>

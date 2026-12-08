@@ -13,10 +13,11 @@ import { CashfreeGateway, FakeGateway, type PaymentGateway } from './billing/gat
 import { AuthController } from './auth/auth.controller.js';
 import { AuthService } from './auth/auth.service.js';
 import { config } from './config.js';
+import { BrevoSender, ConsoleSender, OffSender, type EmailSender } from './email/sender.js';
 import { createDb, type Db } from './db.js';
 import { ErrorFilter } from './http/errors.js';
 import { AdminGuard, AuthGuard } from './http/guards.js';
-import { AI, DB, GATEWAY, PAYOUT_GATEWAY, QUEUE, STORAGE } from './http/tokens.js';
+import { AI, DB, EMAIL, GATEWAY, PAYOUT_GATEWAY, QUEUE, STORAGE } from './http/tokens.js';
 import { MeController } from './me.controller.js';
 import { CashfreePayoutGateway, FakePayoutGateway, OffPayoutGateway, type PayoutGateway } from './payouts/gateway.js';
 import { PayoutWebhookController } from './payouts/payout-webhook.controller.js';
@@ -71,12 +72,20 @@ function createPayoutGateway(): PayoutGateway {
   );
 }
 
+function createEmailSender(): EmailSender {
+  const env = config();
+  if (env.EMAIL === 'console') return new ConsoleSender();
+  if (env.EMAIL === 'off') return new OffSender();
+  return new BrevoSender(env.BREVO_API_KEY, env.EMAIL_FROM, env.EMAIL_FROM_NAME);
+}
+
 /** Tests swap out the outside world. */
 export interface Overrides {
   ai?: AiClient;
   queue?: RenderQueue;
   gateway?: PaymentGateway;
   payoutGateway?: PayoutGateway;
+  email?: EmailSender;
 }
 
 @Module({})
@@ -105,6 +114,7 @@ class AppModule implements OnApplicationShutdown {
         { provide: STORAGE, useFactory: createStorage },
         { provide: GATEWAY, useFactory: () => overrides.gateway ?? createGateway() },
         { provide: PAYOUT_GATEWAY, useFactory: () => overrides.payoutGateway ?? createPayoutGateway() },
+        { provide: EMAIL, useFactory: () => overrides.email ?? createEmailSender() },
         { provide: QUEUE, useFactory: () => overrides.queue ?? createQueue() },
         RenderRunner, AuthService, AuthGuard, AdminGuard,
       ],
