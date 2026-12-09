@@ -42,10 +42,10 @@ export default function NewVideo() {
       <input className="field" name={name} required={required} placeholder={placeholder} maxLength={max} />
     </label>
   );
-  const select = (name: string, label: string, options: [string, string][]) => (
+  const select = (name: string, label: string, options: [string, string][], defaultValue?: string) => (
     <label className="block">
       <span className="label">{label}</span>
-      <select className="field" name={name}>
+      <select className="field" name={name} defaultValue={defaultValue}>
         {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
       </select>
     </label>
@@ -64,7 +64,7 @@ export default function NewVideo() {
       {input('callToAction', 'What should viewers do? (optional)', false, 'Visit us, call now…', 200)}
       <div className="grid gap-4 md:grid-cols-4">
         {select('language', 'Language', [['mr', 'मराठी'], ['hi', 'हिन्दी'], ['en', 'English']])}
-        {select('targetSeconds', 'Length', [['30', '30 seconds'], ['45', '45 seconds'], ['60', '60 seconds']])}
+        {select('targetSeconds', 'Length', [['15', '15 seconds'], ['20', '20 seconds'], ['25', '25 seconds'], ['30', '30 seconds']], '20')}
         {select('aspectRatio', 'Shape', [['9:16', 'Vertical'], ['16:9', 'Horizontal']])}
         {select('tone', 'Tone', [['friendly', 'Friendly'], ['festive', 'Festive'], ['premium', 'Premium'], ['energetic', 'Energetic']])}
       </div>

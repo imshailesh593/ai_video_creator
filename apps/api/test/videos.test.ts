@@ -100,6 +100,9 @@ async function drive(id: string) {
 
 describe('creating a render', () => {
   it('splits videos into clips of 15 seconds or less', () => {
+    expect(sceneLengths(15)).toEqual([15]);
+    expect(sceneLengths(20)).toEqual([10, 10]);
+    expect(sceneLengths(25)).toEqual([13, 12]);
     expect(sceneLengths(30)).toEqual([15, 15]);
     expect(sceneLengths(45)).toEqual([15, 15, 15]);
     expect(sceneLengths(60)).toEqual([15, 15, 15, 15]);
@@ -223,6 +226,12 @@ describe('video API', () => {
     expect(asset.status).toBe(201);
     const fake = await call('POST', '/assets', Buffer.from('<svg/>'), { ...auth, 'content-type': 'image/png' });
     expect(fake.status).toBe(400);
+
+    const brief = { businessName: 'Sai Sweets', businessType: 'sweet shop', offer: 'Fresh pedha every morning', language: 'mr', aspectRatio: '9:16' };
+    for (const targetSeconds of [10, 45, 60]) {
+      expect((await call('POST', '/projects', { ...brief, targetSeconds }, auth)).status).toBe(400);
+    }
+    expect((await call('POST', '/projects', { ...brief, targetSeconds: 20 }, auth)).status).toBe(201);
 
     const created = await call('POST', '/projects', {
       businessName: 'Sai Sweets', businessType: 'sweet shop', offer: 'Fresh pedha every morning',

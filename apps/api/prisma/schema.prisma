@@ -325,7 +325,7 @@ model VideoProject {
   title          String
   brief          Json
   language       String   @default("en")
-  targetSeconds  Int // 30–60
+  targetSeconds  Int // 15–30 for new videos; older ones are 30–60
   aspectRatio    String   @default("9:16")
   assetIds       String[] @default([])
   createdAt      DateTime @default(now())

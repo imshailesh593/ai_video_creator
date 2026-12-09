@@ -24,7 +24,7 @@ const projectBody = z.object({
   callToAction: text(200).default(''),
   tone: text(60).default('friendly'),
   language: z.enum(['en', 'hi', 'mr']),
-  targetSeconds: z.union([z.literal(30), z.literal(45), z.literal(60)]),
+  targetSeconds: z.union([z.literal(15), z.literal(20), z.literal(25), z.literal(30)]),
   aspectRatio: z.enum(['9:16', '16:9']),
   assetIds: z.array(z.uuid()).max(3).default([]),
 });

@@ -52,7 +52,7 @@ Read against what is built. Items marked **decide** need the client or you befor
 | No Cloud SQL, Supabase or Neon; Firestore / Datastore instead | Postgres with Prisma, row locks, partial unique indexes | **Decided: keep the existing Postgres.** A Firestore version exists on branch `firestore-migration` (not merged). Hosting for Postgres still to be chosen, because the SOW rules out Cloud SQL, Supabase and Neon |
 | No 360p preview; script check, then 720p directly | **Done.** Approve the script, then make 720p (or 1080p if the plan allows) | None |
 | Two video models: Veo 3.1 Lite (8 s clips) and Gemini Omni 1.2 Flash (15 s clips), chosen by admin routing | Gemini Omni only | Add Veo to the AI service, a model setting per video, and an admin routing control |
-| Videos of 15-30 s (20 s default), up to 60 s | 30-60 s | Change limits and defaults |
+| Videos of 15-30 s (20 s default), up to 60 s | **Done for 15 / 20 / 25 / 30 s**, 20 s the default. Existing 45 and 60 s projects still work, but new ones cannot pick them | Confirm with the client whether "up to 60 s" is wanted as a customer option |
 | Google Cloud TTS voiceover (24-word default) | Voice comes from the video model | Add TTS and mix the audio |
 | Marathi overlays in Noto Sans Devanagari or Mukta; 9:16 end-card | FFmpeg text overlay, font and Devanagari shaping unchecked | Check shaping first; add end-card |
 | 30-day auto-delete of raw clips; daily encrypted backups to private R2 | Neither | Build both |
@@ -93,7 +93,7 @@ Read against what is built. Items marked **decide** need the client or you befor
 - One queue step = one clip (or the stitch). Duplicate deliveries do not generate or charge twice.
 - Credits are charged when a render starts and returned if it fails or is blocked. Google may still bill the platform owner for those calls.
 - Temporary errors are tried 3 times; Google quota errors wait and do not count.
-- Clips are up to 15 s (30 s video = 2 clips). Scenes are joined with a short fade; on-screen text is drawn by FFmpeg, not by the model.
+- Clips are up to 15 s (a 20 or 30 s video = 2 clips; 15 s = 1). Scenes are joined with a short fade; on-screen text is drawn by FFmpeg, not by the model.
 - Videos are made at 720p or 1080p, straight after the script is approved; there is no 360p preview. Default credit rates (3 / 5 per second for 720p / 1080p) are placeholders, editable in the admin panel. Videos made earlier as 360p previews still show in the customer's list, and a plan capped at 360p is treated as 720p.
 - Stitching runs in the Python service on Cloud Run, not in separate Cloud Run Jobs as the SOW describes. It needs a request timeout of 30 minutes.
 

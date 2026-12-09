@@ -4,7 +4,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'AI Video — marketing videos for your business',
-  description: 'Turn a short business brief into a 30–60 second marketing video.',
+  description: 'Turn a short business brief into a 15–30 second marketing video.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
