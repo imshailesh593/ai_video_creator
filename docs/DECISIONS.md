@@ -55,7 +55,7 @@ Read against what is built. Items marked **decide** need the client or you befor
 | Videos of 15-30 s (20 s default), up to 60 s | **Done for 15 / 20 / 25 / 30 s**, 20 s the default. Existing 45 and 60 s projects still work, but new ones cannot pick them | Confirm with the client whether "up to 60 s" is wanted as a customer option |
 | Google Cloud TTS voiceover (24-word default) | **Built, not run with a real account.** The video models are told to stay silent; the voice is made in the stitch step and mixed over their sound | Enable the Text-to-Speech API, give the service account access, run `python -m app.check_gemini` and listen to the Marathi voice |
 | Marathi overlays in Noto Sans Devanagari or Mukta; 9:16 end-card | **End-card done.** Overlay font and Devanagari shaping still to check on the production image | Check the font and shaping on Cloud Run |
-| 30-day auto-delete of raw clips; daily encrypted backups to private R2 | Neither | Build both |
+| 30-day auto-delete of raw clips; daily encrypted backups to private R2 | **Both built.** Clip deletion is tested; the backup was restored from a real dump of the dev database. Neither has run against real R2 | Set the R2 lifecycle rule, schedule the jobs, and do a restore drill on the live system |
 | Stitching on Cloud Run Jobs | Stitching inside the AI service | Deployment work |
 | Client webmail, not a paid email API | Done (SMTP) | None |
 | Zero OTP, email and password only | Same | None, and mobile OTP is dropped from the list |
@@ -98,6 +98,8 @@ Read against what is built. Items marked **decide** need the client or you befor
 - Stitching runs in the Python service on Cloud Run, not in separate Cloud Run Jobs as the SOW describes. It needs a request timeout of 30 minutes.
 
 ## Technical risks to test early
+
+- **Backups and retention.** Raw clips are saved under `clips/` and finished videos under `renders/`, so one R2 rule (`npm run r2-lifecycle`) expires `clips/` after 30 days; a daily task (`POST /internal/tasks/cleanup`) also deletes them and clears the database keys. The backup (`npm run backup`) needs `pg_dump` on the machine that runs it, which a Cloud Run service image does not have by default. It encrypts with AES-256-GCM using `BACKUP_KEY`, and keeps the newest 35. **Lose the key and every backup is useless**, so store a copy away from the server. Nothing yet alerts if a backup is missed; add that to the admin system-health page. Videos finished before this change keep their clips under `renders/` and are not covered by the rule.
 
 - **End-card.** A 3 s closing card (business name, call to action, optional phone or address, one colour chosen by the customer) is added after the last scene, on both vertical and horizontal videos, so a video is 3 s longer than the credits charged for. It is on by default and can be switched off when the video is set up. There is no logo yet: customers upload photos, not logos, so the card is text on a solid colour. Add a logo upload if the client wants one.
 

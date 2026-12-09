@@ -67,6 +67,14 @@ For Cashfree set `PAYOUTS=cashfree-sandbox` (later `cashfree-production`), `CASH
 and `CASHFREE_PAYOUT_PUBLIC_KEY` (Payouts dashboard → Developers → Two-Factor Authentication → Public Key; Cloud Run has no fixed IP to whitelist).
 Add `https://<api>/webhooks/cashfree-payouts` as a **V2** webhook in the Payouts dashboard, and schedule `POST /internal/tasks/payout-sync` every 15 minutes.
 
+## Backups and clip retention
+
+- `npm run backup` (in `apps/api`) dumps the database with `pg_dump`, encrypts it with `BACKUP_KEY` and stores it, keeping the newest 35.
+  Locally it goes to `.backups/`; with `STORAGE=r2` it goes to the private `R2_BACKUP_BUCKET`. Run it daily from a scheduler.
+- `npm run restore-backup -- <name or file> <output>` decrypts a backup. Restore it with `pg_restore --clean --if-exists --no-owner --dbname "$DATABASE_URL" <output>`. Practise this before you need it.
+- Keep a copy of `BACKUP_KEY` somewhere other than the server. Without it the backups cannot be opened.
+- Raw clips are deleted after 30 days: run `npm run r2-lifecycle` once for the R2 rule, and schedule `POST /internal/tasks/cleanup` daily.
+
 ## Checks
 
 ```sh

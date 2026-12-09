@@ -10,7 +10,10 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "npm run build && node --watch dist/main.js",
     "start": "node dist/main.js",
-    "create-admin": "npm run build && node dist/scripts/create-admin.js"
+    "create-admin": "npm run build && node dist/scripts/create-admin.js",
+    "backup": "npm run build && node dist/scripts/backup.js",
+    "restore-backup": "npm run build && node dist/scripts/restore-backup.js",
+    "r2-lifecycle": "npm run build && node dist/scripts/r2-lifecycle.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1186.0",

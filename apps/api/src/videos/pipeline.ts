@@ -189,7 +189,8 @@ export async function advanceRender(db: Db, ai: AiClient, jobId: string): Promis
       await db.clip.update({ where: { id: clip.id }, data: { status: 'GENERATING', requestedAt: new Date() } });
 
       const assets = await db.asset.findMany({ where: { id: { in: project.assetIds }, userId: job.userId } });
-      const outputKey = `renders/${job.id}/clip-${clip.position}.mp4`;
+      // Raw clips live under clips/, which the 30-day lifecycle rule covers; finished videos are under renders/.
+      const outputKey = `clips/${job.id}/clip-${clip.position}.mp4`;
       const { providerRef } = await ai.clip({
         model: modelName(job.script.videoModel),
         style: (job.script.scenes as unknown as ScriptContent).style,

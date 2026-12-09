@@ -15,6 +15,7 @@ import type { EmailSender } from '../email/sender.js';
 import { DB, EMAIL, GATEWAY, PAYOUT_GATEWAY, STORAGE } from '../http/tokens.js';
 import { Zod } from '../http/validation.js';
 import { RenderRunner } from './runner.js';
+import { deleteOldClips } from './retention.js';
 import { LocalStorage, type Storage } from './storage.js';
 
 const taskBody = z.object({ jobId: z.uuid() });
@@ -33,6 +34,7 @@ export class TasksController {
     @Inject(GATEWAY) private readonly gateway: PaymentGateway,
     @Inject(PAYOUT_GATEWAY) private readonly payouts: PayoutGateway,
     @Inject(EMAIL) private readonly email: EmailSender,
+    @Inject(STORAGE) private readonly storage: Storage,
   ) {}
 
   /** Sends queued notification emails. Schedule every minute. */
@@ -57,6 +59,14 @@ export class TasksController {
   billing(@Headers('x-task-secret') secret: string) {
     assertTaskSecret(secret);
     return reconcile(this.db, this.gateway);
+  }
+
+  /** Deletes raw clips older than 30 days. Schedule daily. */
+  @Post('cleanup')
+  @HttpCode(200)
+  cleanup(@Headers('x-task-secret') secret: string) {
+    assertTaskSecret(secret);
+    return deleteOldClips(this.db, this.storage);
   }
 
   @Post('render')

@@ -1,13 +1,15 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 
 const LINK_SECONDS = 3600;
 
 export interface Storage {
   put(key: string, body: Buffer, contentType: string): Promise<void>;
+  /** Removes a file. A file that is already gone is not an error. */
+  delete(key: string): Promise<void>;
   /** Time-limited link. Local links are relative to the API; R2 links are absolute. */
   url(key: string, downloadName?: string): Promise<string>;
 }
@@ -27,6 +29,10 @@ export class LocalStorage implements Storage {
   async put(key: string, body: Buffer) {
     await mkdir(dirname(this.path(key)), { recursive: true });
     await writeFile(this.path(key), body);
+  }
+
+  async delete(key: string) {
+    await rm(this.path(key), { force: true });
   }
 
   async url(key: string, downloadName?: string) {
@@ -66,6 +72,10 @@ export class R2Storage implements Storage {
 
   async put(key: string, body: Buffer, contentType: string) {
     await this.client.send(new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: body, ContentType: contentType }));
+  }
+
+  async delete(key: string) {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }
 
   url(key: string, downloadName?: string) {
