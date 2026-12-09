@@ -99,6 +99,7 @@ def create_app() -> FastAPI:
                 seconds = stitch(
                     local, [c.overlay_text for c in request.clips], request.resolution,
                     request.aspect_ratio, settings.overlay_font, output, voices,
+                    request.end_card.model_dump() if request.end_card else None,
                 )
                 storage.put_file(request.output_key, output, "video/mp4")
                 return {"key": request.output_key, "seconds": seconds, "bytes": output.stat().st_size}

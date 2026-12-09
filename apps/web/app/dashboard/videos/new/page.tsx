@@ -21,10 +21,11 @@ export default function NewVideo() {
       for (const file of files) assetIds.push((await api.request('POST', '/assets', file)).id);
 
       setBusy('Writing your script…');
-      const fields = Object.fromEntries(form);
+      const { endCard, ...fields } = Object.fromEntries(form);
       const { id } = await api.request('POST', '/projects', {
         ...fields,
         targetSeconds: Number(fields.targetSeconds),
+        endCard: endCard === 'on',
         assetIds,
       });
       // The project page offers to try again if the script cannot be written now.
@@ -68,6 +69,16 @@ export default function NewVideo() {
         {select('aspectRatio', 'Shape', [['9:16', 'Vertical'], ['16:9', 'Horizontal']])}
         {select('tone', 'Tone', [['friendly', 'Friendly'], ['festive', 'Festive'], ['premium', 'Premium'], ['energetic', 'Energetic']])}
       </div>
+      <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input type="checkbox" name="endCard" defaultChecked /> Finish with a closing card (your name, message and contact)
+        </label>
+        {input('contact', 'Phone number or address on the card (optional)', false, '98765 43210 · Kothrud, Pune', 80)}
+        <label className="block">
+          <span className="label">Card colour</span>
+          <input className="h-10 w-20 rounded border border-slate-300" type="color" name="brandColor" defaultValue="#1f3a5f" />
+        </label>
+      </fieldset>
       <label className="block">
         <span className="label">Product or shop photos (optional, up to 3)</span>
         <input className="field" name="images" type="file" multiple accept="image/jpeg,image/png,image/webp" />

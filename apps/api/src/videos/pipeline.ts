@@ -8,7 +8,7 @@ import { queueEmail } from '../email/outbox.js';
 import { entitlement } from '../billing/billing.js';
 import { applyCreditsTx } from '../credits/credits.js';
 import { withUserLock, type Db } from '../db.js';
-import type { Brief, ScriptContent, AiClient } from './ai-client.js';
+import type { Brief, EndCard, ScriptContent, AiClient } from './ai-client.js';
 import { AiError } from './ai-client.js';
 import type { JobStatus, Resolution, VideoModel } from '../generated/prisma/client.js';
 
@@ -38,6 +38,17 @@ export function sceneLengths(totalSeconds: number, maxClip = MODEL_MAX_SECONDS.O
 /** Speech needs about 0.8 s a word. Beyond this the voice would be cut off at the end of its scene. */
 export const maxVoiceoverWords = (seconds: number) => Math.floor(seconds * 1.5);
 export const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
+/** The closing card: on unless the customer turned it off. */
+export function endCardFor(brief: Brief): EndCard | null {
+  if (brief.endCard === false || !brief.businessName) return null;
+  return {
+    title: brief.businessName,
+    tagline: brief.callToAction ?? '',
+    contact: brief.contact ?? '',
+    color: brief.brandColor ?? '#1F3A5F',
+  };
+}
 
 export const pipelineConfig = (db: Db) => db.pipelineConfig.upsert({ where: { id: 1 }, create: {}, update: {} });
 
@@ -197,6 +208,7 @@ export async function advanceRender(db: Db, ai: AiClient, jobId: string): Promis
       await ai.stitch({
         clips: job.clips.map((c) => ({ key: c.r2Key!, overlayText: c.overlayText, voiceover: c.voiceover })),
         language: project.language,
+        endCard: endCardFor(project.brief as unknown as Brief),
         resolution,
         aspectRatio: project.aspectRatio,
         outputKey,

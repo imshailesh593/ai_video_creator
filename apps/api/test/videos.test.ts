@@ -16,7 +16,7 @@ if (!/@(127\.0\.0\.1|localhost):/.test(process.env.DATABASE_URL ?? '')) {
 class StubAi implements AiClient {
   clips: ClipInput[] = [];
   stitches = 0;
-  stitched: { clips: { voiceover: string }[]; language: string }[] = [];
+  stitched: { clips: { voiceover: string }[]; language: string; endCard: unknown }[] = [];
   fail: AiError | null = null;
   delayMs = 0;
   storageDir = '';
@@ -33,7 +33,7 @@ class StubAi implements AiClient {
     if (this.fail) throw this.fail;
     return { providerRef: 'ref' };
   }
-  async stitch(input: { outputKey: string; clips: { voiceover: string }[]; language: string }) {
+  async stitch(input: { outputKey: string; clips: { voiceover: string }[]; language: string; endCard: unknown }) {
     this.stitches++;
     this.stitched.push(input);
     if (this.storageDir) {
@@ -242,6 +242,7 @@ describe('video API', () => {
       expect((await call('POST', '/projects', { ...brief, targetSeconds }, auth)).status).toBe(400);
     }
     expect((await call('POST', '/projects', { ...brief, targetSeconds: 20 }, auth)).status).toBe(201);
+    expect((await call('POST', '/projects', { ...brief, targetSeconds: 20, brandColor: 'red;x' }, auth)).status).toBe(400);
 
     const created = await call('POST', '/projects', {
       businessName: 'Sai Sweets', businessType: 'sweet shop', offer: 'Fresh pedha every morning',
@@ -268,6 +269,8 @@ describe('video API', () => {
     }
     expect(ai.clips[0]!.referenceKeys).toHaveLength(1);
 
+    // The closing card gets the business name, with the default colour, unless it was turned off.
+    expect(ai.stitched.at(-1)!.endCard).toEqual({ title: 'Sai Sweets', tagline: '', contact: '', color: '#1F3A5F' });
     const [done] = (await call('GET', at, undefined, auth)).body.renders;
     expect(done.status).toBe('COMPLETED');
     expect(await call('GET', done.videoUrl)).toMatchObject({ status: 200, body: 'video-bytes' });
@@ -299,6 +302,7 @@ describe('video API', () => {
 
     const render = await call('POST', `${at}/renders`, { resolution: '720p' }, auth);
     await drive(render.body.id);
+    expect(ai.stitched.at(-1)!.endCard).toMatchObject({ title: 'Sai Sweets' });
     expect(ai.clips.map((c) => [c.model, c.seconds])).toEqual([['veo', 7], ['veo', 7], ['veo', 6]]);
 
     await call('POST', `${at}/script`, {}, auth); // a new script uses today's setting

@@ -107,3 +107,18 @@ def test_google_tts_asks_for_the_right_voice(tmp_path):
     tts.speak("नमस्कार", "mr", target)
     assert seen["voice"].language_code == "mr-IN" and seen["voice"].name == "mr-IN-Test"
     assert seen["input"].text == "नमस्कार" and target.read_bytes() == b"RIFFdata"
+
+
+def test_stitch_adds_the_end_card_when_asked(client, tmp_path):
+    assert client.post("/v1/clips", json=clip("card/clip.mp4"), headers=AUTH).status_code == 200
+    body = {
+        "clips": [{"key": "card/clip.mp4"}], "language": "mr", "resolution": "360p", "aspect_ratio": "9:16",
+        "output_key": "card/final.mp4",
+        "end_card": {"title": "साई स्वीट्स", "tagline": "आजच भेट द्या", "contact": "", "color": "#F5C542"},
+    }
+    response = client.post("/v1/stitch", json=body, headers=AUTH)
+    assert response.status_code == 200, response.text
+    assert response.json()["seconds"] == pytest.approx(3 + 3, abs=0.2)
+
+    bad = {**body, "output_key": "card/bad.mp4", "end_card": {**body["end_card"], "color": "red"}}
+    assert client.post("/v1/stitch", json=bad, headers=AUTH).status_code == 422

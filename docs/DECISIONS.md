@@ -54,7 +54,7 @@ Read against what is built. Items marked **decide** need the client or you befor
 | Two video models: Veo 3.1 Lite (8 s clips) and Gemini Omni 1.2 Flash (15 s clips), chosen by admin routing | **Built, not run with a real key.** Admin > Video settings picks the model for new scripts; each script keeps its model | Run `python -m app.check_gemini`; check the Veo model name and the 4/6/8 s lengths against Google's docs |
 | Videos of 15-30 s (20 s default), up to 60 s | **Done for 15 / 20 / 25 / 30 s**, 20 s the default. Existing 45 and 60 s projects still work, but new ones cannot pick them | Confirm with the client whether "up to 60 s" is wanted as a customer option |
 | Google Cloud TTS voiceover (24-word default) | **Built, not run with a real account.** The video models are told to stay silent; the voice is made in the stitch step and mixed over their sound | Enable the Text-to-Speech API, give the service account access, run `python -m app.check_gemini` and listen to the Marathi voice |
-| Marathi overlays in Noto Sans Devanagari or Mukta; 9:16 end-card | FFmpeg text overlay, font and Devanagari shaping unchecked | Check shaping first; add end-card |
+| Marathi overlays in Noto Sans Devanagari or Mukta; 9:16 end-card | **End-card done.** Overlay font and Devanagari shaping still to check on the production image | Check the font and shaping on Cloud Run |
 | 30-day auto-delete of raw clips; daily encrypted backups to private R2 | Neither | Build both |
 | Stitching on Cloud Run Jobs | Stitching inside the AI service | Deployment work |
 | Client webmail, not a paid email API | Done (SMTP) | None |
@@ -98,6 +98,8 @@ Read against what is built. Items marked **decide** need the client or you befor
 - Stitching runs in the Python service on Cloud Run, not in separate Cloud Run Jobs as the SOW describes. It needs a request timeout of 30 minutes.
 
 ## Technical risks to test early
+
+- **End-card.** A 3 s closing card (business name, call to action, optional phone or address, one colour chosen by the customer) is added after the last scene, on both vertical and horizontal videos, so a video is 3 s longer than the credits charged for. It is on by default and can be switched off when the video is set up. There is no logo yet: customers upload photos, not logos, so the card is text on a solid colour. Add a logo upload if the client wants one.
 
 - **Veo has not been called yet either.** It uses a different Google call (`generate_videos`, polled) from Gemini Omni. The model name `veo-3.1-lite-generate-preview` (change with `VEO_MODEL`) and clip lengths of 4, 6 or 8 s come from search results, not Google's reference. The service asks for the next size up and trims with FFmpeg. Veo gets only the first customer photo, as a starting image.
 - **Model routing.** The model is chosen when a script is written, because it sets scene lengths (a 20 s video is 2 scenes on Omni and 3 on Veo). Both models share one credit rate and one Google quota counter; give them separate ones once real prices and limits are known.

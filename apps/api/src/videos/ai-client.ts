@@ -18,6 +18,17 @@ export interface Brief {
   audience: string;
   callToAction: string;
   tone: string;
+  // For the closing card. Projects made before it existed have none of these.
+  contact?: string;
+  brandColor?: string;
+  endCard?: boolean;
+}
+
+export interface EndCard {
+  title: string;
+  tagline: string;
+  contact: string;
+  color: string;
 }
 
 export interface ScriptContent {
@@ -42,6 +53,7 @@ export interface ClipInput {
 export interface StitchInput {
   clips: { key: string; overlayText: string; voiceover: string }[];
   language: string;
+  endCard: EndCard | null;
   resolution: string;
   aspectRatio: string;
   outputKey: string;
@@ -108,6 +120,7 @@ export class HttpAiClient implements AiClient {
   async stitch(input: StitchInput) {
     await this.post('/v1/stitch', {
       language: input.language,
+      end_card: input.endCard,
       clips: input.clips.map((c) => ({ key: c.key, overlay_text: c.overlayText, voiceover: c.voiceover })),
       resolution: input.resolution,
       aspect_ratio: input.aspectRatio,

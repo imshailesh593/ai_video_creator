@@ -64,7 +64,17 @@ class StitchClip(BaseModel):
     voiceover: str = Field(default="", max_length=600)
 
 
+class EndCard(BaseModel):
+    """A closing card: the business name, what to do next and how to reach them."""
+
+    title: str = Field(max_length=100)
+    tagline: str = Field(default="", max_length=200)
+    contact: str = Field(default="", max_length=80)
+    color: str = Field(default="#1F3A5F", pattern=r"^#[0-9a-fA-F]{6}$")
+
+
 class StitchRequest(BaseModel):
+    end_card: EndCard | None = None
     language: Language = "en"
     clips: list[StitchClip] = Field(min_length=1, max_length=6)
     resolution: Resolution
