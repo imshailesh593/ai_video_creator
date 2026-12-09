@@ -3,11 +3,16 @@ import routerProvider from '@refinedev/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router';
+import { Accounting } from './accounting';
 import { Audit } from './audit';
 import { Dashboard } from './dashboard';
 import './index.css';
 import { Login } from './login';
 import { Payments } from './payments';
+import { Security } from './security';
+import { SiteSettings } from './site-settings';
+import { Switches } from './switches';
+import { SystemHealth } from './health';
 import { Payouts } from './payouts';
 import { PipelineSettings } from './pipeline-settings';
 import { InvoiceSettings } from './invoice-settings';
@@ -17,7 +22,7 @@ import { ReferralSettings } from './referral-settings';
 import { Renders } from './renders';
 import { Users } from './users';
 
-const links = [['/', 'Dashboard'], ['/users', 'Users'], ['/plans', 'Plans'], ['/payments', 'Payments'], ['/invoice-settings', 'Invoice details'], ['/renders', 'Videos'], ['/video-settings', 'Video settings'], ['/payouts', 'Payouts'], ['/referrals', 'Referral settings'], ['/audit', 'Audit log']] as const;
+const links = [['/', 'Dashboard'], ['/users', 'Users'], ['/plans', 'Plans'], ['/payments', 'Payments'], ['/accounting', 'Accounting'], ['/invoice-settings', 'Invoice details'], ['/renders', 'Videos'], ['/video-settings', 'Video settings'], ['/payouts', 'Payouts'], ['/referrals', 'Referral settings'], ['/switches', 'Switches'], ['/site', 'Site settings'], ['/health', 'System health'], ['/security', 'Security'], ['/audit', 'Audit log']] as const;
 
 function Shell() {
   const { mutate: logout } = useLogout();
@@ -62,6 +67,11 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/video-settings" element={<PipelineSettings />} />
             <Route path="/payouts" element={<Payouts />} />
             <Route path="/referrals" element={<ReferralSettings />} />
+            <Route path="/accounting" element={<Accounting />} />
+            <Route path="/switches" element={<Switches />} />
+            <Route path="/site" element={<SiteSettings />} />
+            <Route path="/health" element={<SystemHealth />} />
+            <Route path="/security" element={<Security />} />
             <Route path="/audit" element={<Audit />} />
           </Route>
         </Routes>

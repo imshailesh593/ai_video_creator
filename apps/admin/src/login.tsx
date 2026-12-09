@@ -1,10 +1,15 @@
 import { ApiError } from '@avp/client';
+import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { useLogin } from '@refinedev/core';
 import QRCode from 'qrcode';
 import { useState, type FormEvent } from 'react';
 import { api } from './providers';
 
-type Step = { name: 'password' } | { name: 'code' } | { name: 'enrol'; secret: string; qr: string };
+type Step =
+  | { name: 'password' }
+  | { name: 'second'; methods: string[] }
+  | { name: 'choose' }
+  | { name: 'enrol'; secret: string; qr: string };
 
 export function Login() {
   const { mutate: finish } = useLogin();
@@ -13,35 +18,78 @@ export function Login() {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function attempt(work: () => Promise<unknown>) {
     setError('');
+    setBusy(true);
     try {
+      await work();
+    } catch (e) {
+      setError(e instanceof Error && e.name === 'NotAllowedError' ? 'The security key was not used. Try again.' : (e as Error).message);
+    }
+    setBusy(false);
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void attempt(async () => {
       if (step.name === 'enrol') {
         await api.request('POST', '/auth/2fa/confirm', { code });
         return finish({});
       }
-      const result = await api.request('POST', '/auth/login', { email, password, totp: code || undefined });
-      if (!result.totpSetupRequired) return finish({});
+      try {
+        const result = await api.request('POST', '/auth/login', { email, password, totp: code || undefined });
+        if (!result.totpSetupRequired) return finish({});
+        setStep({ name: 'choose' });
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'MFA_REQUIRED') {
+          return setStep({ name: 'second', methods: (e.details?.methods as string[]) ?? ['totp'] });
+        }
+        throw e;
+      }
+    });
+  }
+
+  const useAuthenticatorApp = () =>
+    attempt(async () => {
       const { secret, otpauthUrl } = await api.request('POST', '/auth/2fa/setup', {});
       setCode('');
       setStep({ name: 'enrol', secret, qr: await QRCode.toDataURL(otpauthUrl) });
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'TOTP_REQUIRED') return setStep({ name: 'code' });
-      setError((e as Error).message);
-    }
-  }
+    });
+
+  const signInWithKey = () =>
+    attempt(async () => {
+      const { challengeId, options } = await api.request('POST', '/auth/webauthn/login/options', { email, password });
+      const response = await startAuthentication({ optionsJSON: options });
+      await api.request('POST', '/auth/webauthn/login/verify', { challengeId, response });
+      finish({});
+    });
+
+  const registerFirstKey = () =>
+    attempt(async () => {
+      const { challengeId, options } = await api.request('POST', '/auth/webauthn/register/options', {});
+      const response = await startRegistration({ optionsJSON: options });
+      await api.request('POST', '/auth/webauthn/register/verify', { challengeId, response, name: 'Security key' });
+      finish({});
+    });
 
   return (
     <main className="mx-auto max-w-sm px-6 py-16">
       <form onSubmit={submit} className="card space-y-4">
         <h1 className="text-xl font-semibold">Admin sign in</h1>
-        {step.name !== 'enrol' && (
+        {(step.name === 'password' || step.name === 'second') && (
           <>
             <input className="field" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             <input className="field" type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </>
+        )}
+        {step.name === 'choose' && (
+          <div className="space-y-3 text-sm">
+            <p>Choose how you will confirm it is you each time you sign in.</p>
+            <button type="button" className="btn w-full" disabled={busy} onClick={() => void registerFirstKey()}>Use a security key</button>
+            <button type="button" className="btn-quiet w-full" disabled={busy} onClick={() => void useAuthenticatorApp()}>Use an authenticator app</button>
+          </div>
         )}
         {step.name === 'enrol' && (
           <div className="text-sm">
@@ -50,11 +98,14 @@ export function Login() {
             <p className="break-all text-slate-500">Or type the key: {step.secret}</p>
           </div>
         )}
-        {step.name !== 'password' && (
+        {(step.name === 'enrol' || (step.name === 'second' && step.methods.includes('totp'))) && (
           <input className="field" inputMode="numeric" maxLength={6} placeholder="6-digit code" value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
         )}
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn w-full">Continue</button>
+        {step.name !== 'choose' && <button className="btn w-full" disabled={busy}>Continue</button>}
+        {step.name === 'second' && step.methods.includes('webauthn') && (
+          <button type="button" className="btn-quiet w-full" disabled={busy} onClick={() => void signInWithKey()}>Use my security key</button>
+        )}
       </form>
     </main>
   );

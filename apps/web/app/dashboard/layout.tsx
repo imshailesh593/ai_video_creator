@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 
@@ -29,8 +29,20 @@ function VerifyBanner() {
   );
 }
 
+interface Site { siteName: string; supportEmail: string; supportPhone: string; announcement: string }
+
+/** The admin's announcement, and how to reach support. Quietly absent if the site settings cannot be loaded. */
+function useSite() {
+  const [site, setSite] = useState<Site>();
+  useEffect(() => {
+    api.request<Site>('GET', '/site').then(setSite, () => {});
+  }, []);
+  return site;
+}
+
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const site = useSite();
   return (
     <div className="mx-auto max-w-5xl px-6 py-6">
       <nav className="mb-6 flex items-center gap-4 text-sm font-medium">
@@ -42,8 +54,18 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           Sign out
         </button>
       </nav>
+      {site?.announcement && (
+        <div className="mb-6 rounded-md border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900" role="status">
+          {site.announcement}
+        </div>
+      )}
       <VerifyBanner />
       {children}
+      {(site?.supportEmail || site?.supportPhone) && (
+        <footer className="mt-12 border-t border-slate-200 pt-4 text-sm text-slate-500">
+          Need help? {[site.supportEmail, site.supportPhone].filter(Boolean).join(' · ')}
+        </footer>
+      )}
     </div>
   );
 }

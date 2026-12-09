@@ -59,7 +59,7 @@ Read against what is built. Items marked **decide** need the client or you befor
 | Stitching on Cloud Run Jobs | Stitching inside the AI service | Deployment work |
 | Client webmail, not a paid email API | Done (SMTP) | None |
 | Zero OTP, email and password only | Same | None, and mobile OTP is dropped from the list |
-| Admin: feature flags, site settings, MRR and accounting, system health, hardware-key 2FA | Users, plans, credits, payments, payouts, pipeline settings, audit log | Add what is missing |
+| Admin: feature flags, site settings, MRR and accounting, system health, hardware-key 2FA | **All built.** Switches (sign-ups, new subscriptions, payout requests), site settings with a customer banner, MRR and monthly accounts with invoice CSV, a health page, and security keys beside the authenticator app | Try a real hardware key on the live admin address; have the CA check the accounting figures |
 | Native Kotlin Android app; FCM push alerts | Not built | Separate project; needs Android Studio |
 | **"Multi-tier" affiliate referrals** | One level, as you chose | **decide.** Still needs a written change, or the SOW needs correcting |
 | Double-entry credit ledger | Append-only signed ledger | Confirm that is enough |
@@ -98,6 +98,10 @@ Read against what is built. Items marked **decide** need the client or you befor
 - Stitching runs in the Python service on Cloud Run, not in separate Cloud Run Jobs as the SOW describes. It needs a request timeout of 30 minutes.
 
 ## Technical risks to test early
+
+- **Hardware keys.** Tested with a software key and a browser's virtual key, not a physical one. Keys are tied to the admin panel's address, `ADMIN_URL` (no key works on any other address), so set it to the live admin domain before registering keys, and register at least two. Changing the domain later makes every key useless; the authenticator app still works. A key added while an admin has no second factor completes their first sign-in.
+- **Health page.** Scheduled jobs are judged by when they last ran, so the scheduler (Cloud Scheduler or cron) must call each `/internal/tasks/...` endpoint; `npm run backup` records itself. In production a missing backup or a job never seen is a failure, in development only a warning.
+- **Accounting.** MRR counts active subscriptions with GST taken out and assumes every plan is monthly. Months are in India time. These figures are for management, not filing; the CA should confirm them.
 
 - **Backups and retention.** Raw clips are saved under `clips/` and finished videos under `renders/`, so one R2 rule (`npm run r2-lifecycle`) expires `clips/` after 30 days; a daily task (`POST /internal/tasks/cleanup`) also deletes them and clears the database keys. The backup (`npm run backup`) needs `pg_dump` on the machine that runs it, which a Cloud Run service image does not have by default. It encrypts with AES-256-GCM using `BACKUP_KEY`, and keeps the newest 35. **Lose the key and every backup is useless**, so store a copy away from the server. Nothing yet alerts if a backup is missed; add that to the admin system-health page. Videos finished before this change keep their clips under `renders/` and are not covered by the rule.
 

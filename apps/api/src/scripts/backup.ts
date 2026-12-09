@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { LocalBackupStore, pgDump, R2BackupStore, runBackup } from '../backup/backup.js';
 import { parseBackupKey } from '../backup/crypto.js';
+import { createDb } from '../db.js';
 
 const env = z
   .object({
@@ -35,4 +36,7 @@ const result = await runBackup({
   key: parseBackupKey(env.BACKUP_KEY),
   keep: env.BACKUP_KEEP,
 });
+const db = createDb();
+await db.backupRun.create({ data: { name: result.name, bytes: result.bytes } });
+await db.$disconnect();
 console.log(`Backup ${result.name} stored (${result.bytes} bytes), ${result.pruned} old ones removed`);

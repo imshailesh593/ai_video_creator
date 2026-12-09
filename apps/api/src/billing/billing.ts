@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { applyCreditsTx } from '../credits/credits.js';
 import { withUserLock, type Db, type Tx } from '../db.js';
 import type { Subscription, SubscriptionStatus } from '../generated/prisma/client.js';
+import { isEnabled } from '../admin/flags.js';
 import { syncCommission } from '../referrals/commissions.js';
 import type { GatewayPayment, PaymentGateway, RefundState } from './gateway.js';
 import { issueInvoice, splitTax, type InvoiceData } from './invoices.js';
@@ -47,6 +48,7 @@ export async function entitlement(db: Db | Tx, userId: string, now = new Date())
 }
 
 export async function subscribe(db: Db, gateway: PaymentGateway, userId: string, planId: string, webUrl: string) {
+  if (!(await isEnabled(db, 'checkout'))) throw new BillingError('New subscriptions are paused. Please try again later.');
   const plan = await db.plan.findFirst({ where: { id: planId, active: true } });
   if (!plan) throw new BillingError('This plan is not available');
   const seller = await db.invoiceSettings.findUnique({ where: { id: 1 } });

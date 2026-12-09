@@ -63,6 +63,8 @@ export interface AiClient {
   script(brief: Brief, language: string, sceneSeconds: number[]): Promise<ScriptContent>;
   clip(input: ClipInput): Promise<{ providerRef: string | null }>;
   stitch(input: StitchInput): Promise<void>;
+  /** Asks the service whether it is up. Optional so test doubles need not have it. */
+  health?(): Promise<{ provider: string }>;
 }
 
 /** Talks to the Python service. */
@@ -126,6 +128,17 @@ export class HttpAiClient implements AiClient {
       aspect_ratio: input.aspectRatio,
       output_key: input.outputKey,
     });
+  }
+
+  async health() {
+    let response;
+    try {
+      response = await fetch(`${this.baseUrl}/health`, { signal: AbortSignal.timeout(4000) });
+    } catch (error) {
+      throw new Error(`AI service unreachable: ${(error as Error).message}`);
+    }
+    if (!response.ok) throw new Error(`AI service returned ${response.status}`);
+    return (await response.json()) as { provider: string };
   }
 
   private async post<T>(path: string, body: object): Promise<T> {

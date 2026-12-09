@@ -3,6 +3,7 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly code?: string,
+    readonly details?: Record<string, unknown>,
   ) {
     super(message);
   }
@@ -56,7 +57,7 @@ export function createApi(client: 'web' | 'admin') {
       // A proxy error page, not our API.
     }
     if (!response.ok) {
-      throw new ApiError(data?.message ?? 'Something went wrong. Please try again.', response.status, data?.code);
+      throw new ApiError(data?.message ?? 'Something went wrong. Please try again.', response.status, data?.code, data ?? undefined);
     }
     if (data?.accessToken) accessToken = data.accessToken;
     return data as T;

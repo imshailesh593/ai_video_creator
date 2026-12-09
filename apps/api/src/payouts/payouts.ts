@@ -2,6 +2,7 @@ import { payoutUpdate } from '../email/messages.js';
 import { queueEmail } from '../email/outbox.js';
 import { withUserLock, type Db, type Tx } from '../db.js';
 import type { Payout, PayoutStatus } from '../generated/prisma/client.js';
+import { isEnabled } from '../admin/flags.js';
 import { PayoutError } from './errors.js';
 import { computeTds, taxYear } from './tds.js';
 
@@ -10,6 +11,7 @@ export { PayoutError };
 /** A referrer asks to withdraw everything that is past its hold period. */
 export function requestPayout(db: Db, userId: string, now = new Date()): Promise<Payout> {
   return withUserLock(db, userId, async (tx) => {
+    if (!(await isEnabled(tx, 'referralPayouts'))) throw new PayoutError('Payout requests are paused. Please try again later.');
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, include: { payoutProfile: true } });
     if (user.status !== 'ACTIVE') throw new PayoutError('Account is not active');
     if (!user.emailVerifiedAt) throw new PayoutError('Confirm your email address first. We sent you a link.');

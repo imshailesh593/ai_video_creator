@@ -10,6 +10,7 @@ import { config } from '../config.js';
 import type { PayoutGateway } from '../payouts/gateway.js';
 import { reconcilePayouts } from '../payouts/transfers.js';
 import type { Db } from '../db.js';
+import { recordTask } from '../admin/tasks.js';
 import { flushEmails } from '../email/outbox.js';
 import type { EmailSender } from '../email/sender.js';
 import { DB, EMAIL, GATEWAY, PAYOUT_GATEWAY, STORAGE } from '../http/tokens.js';
@@ -42,7 +43,7 @@ export class TasksController {
   @HttpCode(200)
   emailSync(@Headers('x-task-secret') secret: string) {
     assertTaskSecret(secret);
-    return flushEmails(this.db, this.email);
+    return recordTask(this.db, 'email-sync', () => flushEmails(this.db, this.email));
   }
 
   /** Catches missed payout webhooks and bank returns. Schedule every 15 minutes. */
@@ -50,7 +51,7 @@ export class TasksController {
   @HttpCode(200)
   payoutSync(@Headers('x-task-secret') secret: string) {
     assertTaskSecret(secret);
-    return reconcilePayouts(this.db, this.payouts);
+    return recordTask(this.db, 'payout-sync', () => reconcilePayouts(this.db, this.payouts));
   }
 
   /** Cashfree does not resend subscription webhooks. Schedule hourly. */
@@ -58,7 +59,7 @@ export class TasksController {
   @HttpCode(200)
   billing(@Headers('x-task-secret') secret: string) {
     assertTaskSecret(secret);
-    return reconcile(this.db, this.gateway);
+    return recordTask(this.db, 'billing-sync', () => reconcile(this.db, this.gateway));
   }
 
   /** Deletes raw clips older than 30 days. Schedule daily. */
@@ -66,7 +67,7 @@ export class TasksController {
   @HttpCode(200)
   cleanup(@Headers('x-task-secret') secret: string) {
     assertTaskSecret(secret);
-    return deleteOldClips(this.db, this.storage);
+    return recordTask(this.db, 'cleanup', () => deleteOldClips(this.db, this.storage));
   }
 
   @Post('render')
@@ -82,7 +83,7 @@ export class TasksController {
   @HttpCode(200)
   async sweep(@Headers('x-task-secret') secret: string) {
     assertTaskSecret(secret);
-    return { requeued: await this.runner.sweep() };
+    return recordTask(this.db, 'sweep', async () => ({ requeued: await this.runner.sweep() }));
   }
 }
 

@@ -1,9 +1,10 @@
 import {
-  BadRequestException, ConflictException, HttpException, Inject, Injectable, ServiceUnavailableException, UnauthorizedException,
+  BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, ServiceUnavailableException, UnauthorizedException,
 } from '@nestjs/common';
 import { hash, verify } from 'argon2';
 import { SignJWT, jwtVerify } from 'jose';
 import { randomUUID } from 'node:crypto';
+import { isEnabled } from '../admin/flags.js';
 import { config } from '../config.js';
 import type { Db } from '../db.js';
 import { Prisma, type User } from '../generated/prisma/client.js';
@@ -42,6 +43,7 @@ export class AuthService {
   ) {}
 
   async register(input: { email: string; password: string; name: string; referralCode?: string }): Promise<Tokens> {
+    if (!(await isEnabled(this.db, 'signups'))) throw new ForbiddenException('Sign-ups are paused. Please try again later.');
     const referrer = input.referralCode
       ? await this.db.user.findFirst({ where: { referralCode: input.referralCode.toUpperCase(), status: 'ACTIVE' } })
       : null;
@@ -66,7 +68,8 @@ export class AuthService {
     }
   }
 
-  async login(email: string, password: string, totp?: string): Promise<Tokens & { totpSetupRequired: boolean }> {
+  /** Checks the password and the lockout. Failures are counted; success is not recorded here. */
+  async verifyPassword(email: string, password: string): Promise<User> {
     const user = await this.db.user.findUnique({ where: { email } });
     const passwordOk = await verify(user?.passwordHash ?? (await this.decoyHash), password);
     const invalid = new UnauthorizedException('Wrong email or password');
@@ -78,15 +81,33 @@ export class AuthService {
       await this.recordFailure(user.id);
       throw invalid;
     }
+    return user;
+  }
+
+  async login(email: string, password: string, totp?: string): Promise<Tokens & { totpSetupRequired: boolean }> {
+    const user = await this.verifyPassword(email, password);
+    const keys = await this.db.webAuthnCredential.count({ where: { userId: user.id } });
 
     let mfa = false;
-    if (user.totpEnabledAt) {
-      if (!totp) throw new UnauthorizedException({ code: 'TOTP_REQUIRED', message: 'Enter your authenticator code' });
+    if (user.totpEnabledAt || keys > 0) {
+      if (!totp || !user.totpEnabledAt) {
+        throw new UnauthorizedException({
+          code: 'MFA_REQUIRED',
+          message: keys > 0 ? 'Use your security key or enter your authenticator code' : 'Enter your authenticator code',
+          methods: [...(user.totpEnabledAt ? ['totp'] : []), ...(keys > 0 ? ['webauthn'] : [])],
+        });
+      }
       await this.consumeTotp(user, totp);
       mfa = true;
     }
     await this.db.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
-    return { ...(await this.issue(user, mfa)), totpSetupRequired: user.role === 'ADMIN' && !user.totpEnabledAt };
+    return { ...(await this.issue(user, mfa)), totpSetupRequired: user.role === 'ADMIN' && !user.totpEnabledAt && keys === 0 };
+  }
+
+  /** For the other sign-in route (a security key), which has already checked the password and the key. */
+  async startSession(user: User, mfa: boolean): Promise<Tokens> {
+    await this.db.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
+    return this.issue(user, mfa);
   }
 
   /** Rotates the refresh token. Presenting a used token revokes every token in its family. */
@@ -229,7 +250,8 @@ export class AuthService {
       const { payload } = await jwtVerify(accessToken, jwtKey(), { algorithms: ['HS256'] });
       const user = await this.db.user.findUnique({ where: { id: payload.sub! } });
       if (!user || user.status !== 'ACTIVE') throw new Error('inactive');
-      return { id: user.id, role: user.role, mfa: payload.mfa === true && user.totpEnabledAt !== null };
+      const hasFactor = user.totpEnabledAt !== null || (await this.db.webAuthnCredential.count({ where: { userId: user.id } })) > 0;
+      return { id: user.id, role: user.role, mfa: payload.mfa === true && hasFactor };
     } catch {
       throw new UnauthorizedException('Please sign in again');
     }

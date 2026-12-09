@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { recordTask } from './admin/tasks.js';
 import { createApp } from './app.js';
 import { config } from './config.js';
 import type { Db } from './db.js';
@@ -17,9 +18,12 @@ console.log(`API listening on :${PORT}`);
 if (QUEUE === 'local') {
   const db = app.get<Db>(DB);
   const sender = app.get<EmailSender>(EMAIL);
-  setInterval(() => flushEmails(db, sender).catch((error) => console.error('email sweep', error)), 10_000).unref();
+  setInterval(
+    () => recordTask(db, 'email-sync', () => flushEmails(db, sender)).catch((error) => console.error('email sweep', error)),
+    10_000,
+  ).unref();
   const storage = app.get<Storage>(STORAGE);
-  const clean = () => deleteOldClips(db, storage).catch((error) => console.error('clip cleanup', error));
+  const clean = () => recordTask(db, 'cleanup', () => deleteOldClips(db, storage)).catch((error) => console.error('clip cleanup', error));
   setInterval(clean, 6 * 3_600_000).unref();
   void clean();
 }

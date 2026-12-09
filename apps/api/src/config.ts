@@ -24,6 +24,8 @@ const schema = z.object({
   CASHFREE_CLIENT_SECRET: z.string().default(''),
   CASHFREE_WEBHOOK_SECRET: z.string().default(''), // blank = use the client secret
   WEB_URL: z.url().default('http://localhost:3000'),
+  // Hardware keys are tied to this address: the keys only work on the admin panel's own domain.
+  ADMIN_URL: z.url().default('http://localhost:3001'),
 
   // Payouts is a separate Cashfree product with its own keys.
   PAYOUTS: z.enum(['off', 'fake', 'cashfree-sandbox', 'cashfree-production']).default('fake'),

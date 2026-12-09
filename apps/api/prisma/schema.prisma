@@ -63,6 +63,7 @@ model User {
   passwordResets    PasswordReset[]
   emailVerifications EmailVerification[]
   emails            Email[]
+  webauthnCredentials WebAuthnCredential[]
 
   @@index([referredById])
 }
@@ -555,4 +556,67 @@ model AuditLog {
 
   @@index([target])
   @@index([createdAt])
+}
+
+// ───────────── Admin controls ─────────────
+
+// Only switches an admin has changed are stored; the rest use the default in src/admin/flags.ts.
+model FeatureFlag {
+  key       String   @id
+  enabled   Boolean
+  updatedAt DateTime @updatedAt
+}
+
+// Single row (id = 1). What customers see: banner text and how to reach support.
+model SiteSettings {
+  id           Int      @id @default(1)
+  siteName     String   @default("AI Video")
+  supportEmail String   @default("")
+  supportPhone String   @default("")
+  announcement String   @default("") // shown to customers as a banner; blank = none
+  updatedAt    DateTime @updatedAt
+}
+
+// When each scheduled job last ran, so the health page can see a scheduler that has stopped.
+model TaskRun {
+  name      String    @id
+  lastRunAt DateTime
+  lastOkAt  DateTime?
+  lastError String?
+}
+
+// Written by `npm run backup`, so a missed backup shows on the health page.
+model BackupRun {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  bytes     Int
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// Hardware keys (and passkeys) an admin has registered, as a second factor.
+model WebAuthnCredential {
+  id         String    @id // the credential ID, base64url
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publicKey  Bytes
+  counter    Int       @default(0)
+  transports String[]  @default([])
+  name       String
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
+}
+
+// A one-time challenge for a hardware-key ceremony. Deleted when used, so a captured response cannot be replayed.
+model WebAuthnChallenge {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  purpose   String // "register" or "login"
+  challenge String
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }

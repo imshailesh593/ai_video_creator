@@ -17,6 +17,8 @@ import { ConsoleSender, OffSender, SmtpSender, type EmailSender } from './email/
 import { createDb, type Db } from './db.js';
 import { ErrorFilter } from './http/errors.js';
 import { AdminGuard, AuthGuard } from './http/guards.js';
+import { WebAuthnService } from './auth/webauthn.js';
+import { AdminToolsController, SiteController } from './admin/tools.controller.js';
 import { AI, DB, EMAIL, GATEWAY, PAYOUT_GATEWAY, QUEUE, STORAGE } from './http/tokens.js';
 import { MeController } from './me.controller.js';
 import { CashfreePayoutGateway, FakePayoutGateway, OffPayoutGateway, type PayoutGateway } from './payouts/gateway.js';
@@ -104,7 +106,7 @@ class AppModule implements OnApplicationShutdown {
         HealthController, AuthController, MeController, AdminController,
         VideosController, TasksController, FilesController,
         PlansController, BillingController, WebhooksController, AdminBillingController,
-        PayoutWebhookController,
+        PayoutWebhookController, SiteController, AdminToolsController,
       ],
       providers: [
         { provide: DB, useFactory: () => createDb() },
@@ -117,7 +119,7 @@ class AppModule implements OnApplicationShutdown {
         { provide: PAYOUT_GATEWAY, useFactory: () => overrides.payoutGateway ?? createPayoutGateway() },
         { provide: EMAIL, useFactory: () => overrides.email ?? createEmailSender() },
         { provide: QUEUE, useFactory: () => overrides.queue ?? createQueue() },
-        RenderRunner, AuthService, AuthGuard, AdminGuard,
+        RenderRunner, AuthService, WebAuthnService, AuthGuard, AdminGuard,
       ],
     };
   }

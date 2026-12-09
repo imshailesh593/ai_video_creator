@@ -5,7 +5,9 @@ import { z } from 'zod';
 import { isProduction } from '../config.js';
 import { AuthGuard, CurrentUser, type Principal } from '../http/guards.js';
 import { Zod } from '../http/validation.js';
+import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { AuthService, type Tokens } from './auth.service.js';
+import { WebAuthnService } from './webauthn.js';
 
 const email = z.email().max(200).transform((v) => v.toLowerCase());
 const registerBody = z.object({
@@ -20,6 +22,11 @@ const resetBody = z.object({ token: z.string().max(200), password: z.string().mi
 const verifyBody = z.object({ token: z.string().max(200) });
 const refreshBody = z.object({ refreshToken: z.string().max(200).optional() });
 const codeBody = z.object({ code: z.string().length(6) });
+// The browser builds these; the library checks every field, so only the outline is checked here.
+const keyResponse = z.object({ id: z.string().max(1400), rawId: z.string().max(1400), type: z.literal('public-key'), response: z.looseObject({}) }).loose();
+const keyLoginOptionsBody = z.object({ email, password: z.string().max(128) });
+const keyLoginVerifyBody = z.object({ challengeId: z.uuid(), response: keyResponse });
+const keyAddBody = z.object({ challengeId: z.uuid(), response: keyResponse, name: z.string().trim().min(1).max(40) });
 
 /**
  * Mobile sends no x-client header and receives the refresh token in the body.
@@ -30,7 +37,10 @@ const cookieName = (client?: string) => (client === 'web' || client === 'admin' 
 @Controller('auth')
 @UseGuards(ThrottlerGuard)
 export class AuthController {
-  constructor(@Inject(AuthService) private readonly auth: AuthService) {}
+  constructor(
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(WebAuthnService) private readonly webauthn: WebAuthnService,
+  ) {}
 
   @Post('register')
   async register(
@@ -121,6 +131,46 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     return this.deliver(await this.auth.confirmTotp(user.id, body.code), client, response);
+  }
+
+  /** Security key sign-in, step 1: the password, then a challenge for the key to sign. */
+  @Post('webauthn/login/options')
+  @HttpCode(200)
+  keyLoginOptions(@Body(new Zod(keyLoginOptionsBody)) body: z.infer<typeof keyLoginOptionsBody>) {
+    return this.webauthn.loginOptions(body.email, body.password);
+  }
+
+  @Post('webauthn/login/verify')
+  @HttpCode(200)
+  async keyLoginVerify(
+    @Body(new Zod(keyLoginVerifyBody)) body: z.infer<typeof keyLoginVerifyBody>,
+    @Headers('x-client') client: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const tokens = await this.webauthn.loginVerify({ challengeId: body.challengeId, response: body.response as unknown as AuthenticationResponseJSON });
+    return this.deliver(tokens, client, response);
+  }
+
+  @Post('webauthn/register/options')
+  @HttpCode(200)
+  @UseGuards(AuthGuard)
+  keyRegisterOptions(@CurrentUser() user: Principal) {
+    return this.webauthn.registrationOptions(user);
+  }
+
+  @Post('webauthn/register/verify')
+  @HttpCode(200)
+  @UseGuards(AuthGuard)
+  async keyRegisterVerify(
+    @CurrentUser() user: Principal,
+    @Body(new Zod(keyAddBody)) body: z.infer<typeof keyAddBody>,
+    @Headers('x-client') client: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.webauthn.registrationVerify(user, {
+      challengeId: body.challengeId, response: body.response as unknown as RegistrationResponseJSON, name: body.name,
+    });
+    return 'accessToken' in result ? this.deliver(result, client, response) : result;
   }
 
   private readToken(fromBody: string | undefined, client: string | undefined, request: Request) {
