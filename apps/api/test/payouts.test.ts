@@ -1,7 +1,7 @@
 import { constants, createHmac, generateKeyPairSync, privateDecrypt, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
-import { createDb } from '../src/db.js';
+import { createDb, resetDb } from '../src/db.js';
 import { CashfreePayoutGateway, FakePayoutGateway, type TransferState } from '../src/payouts/gateway.js';
 import { approvePayout, requestPayout } from '../src/payouts/payouts.js';
 import {
@@ -9,8 +9,8 @@ import {
 } from '../src/payouts/transfers.js';
 import { earningsSummary, syncCommission } from '../src/referrals/commissions.js';
 
-if (!/@(127\.0\.0\.1|localhost):/.test(process.env.DATABASE_URL ?? '')) {
-  throw new Error('Tests only run against a local database');
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error('Tests only run against the Firestore emulator');
 }
 process.env.AUTH_RATE_LIMIT = '1000';
 process.env.CASHFREE_PAYOUT_CLIENT_SECRET = 'payout-secret';
@@ -57,7 +57,7 @@ afterAll(async () => {
   await db.$disconnect();
 });
 beforeEach(async () => {
-  await db.$executeRawUnsafe('TRUNCATE "User", "ReferralConfig", "AuditLog", "WebhookEvent", "Plan" CASCADE');
+  await resetDb(db);
   await db.referralConfig.create({ data: { id: 1, enabled: true, commissionBps: 2000, holdDays: 0, minPayoutPaise: 100 } });
   bank.sends = 0;
   bank.answer = null;

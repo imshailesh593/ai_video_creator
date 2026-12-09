@@ -1,19 +1,13 @@
-# Local development only. Production uses Cloud SQL.
+# Local development only. Production uses Google Cloud Firestore.
+# The emulator keeps nothing between restarts: create an admin again after `docker compose down`.
 services:
-  postgres:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_USER: avp
-      POSTGRES_PASSWORD: avp_local_only
-      POSTGRES_DB: avp
+  firestore:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command: gcloud emulators firestore start --host-port=0.0.0.0:8080 --project=avp-local
     ports:
-      - "127.0.0.1:5433:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
+      - "127.0.0.1:8080:8080"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U avp"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/ || exit 1"]
       interval: 3s
       timeout: 3s
-      retries: 20
-volumes:
-  pgdata:
+      retries: 30

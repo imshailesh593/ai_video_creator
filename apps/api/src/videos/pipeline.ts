@@ -7,7 +7,7 @@ import { videoFailed, videoReady } from '../email/messages.js';
 import { queueEmail } from '../email/outbox.js';
 import { entitlement } from '../billing/billing.js';
 import { applyCreditsTx } from '../credits/credits.js';
-import { withUserLock, type Db } from '../db.js';
+import { lock, withUserLock, type Db } from '../db.js';
 import type { Brief, ScriptContent, AiClient } from './ai-client.js';
 import { AiError } from './ai-client.js';
 import type { JobStatus, Resolution } from '../generated/prisma/client.js';
@@ -28,6 +28,16 @@ export function sceneLengths(totalSeconds: number): number[] {
   const count = Math.ceil(totalSeconds / 15);
   const each = Math.floor(totalSeconds / count);
   return Array.from({ length: count }, (_, i) => (i < totalSeconds % count ? each + 1 : each));
+}
+
+/** Midnight, as an instant, in the given time zone. Off by an hour on the one day clocks change. */
+export function startOfDay(timeZone: string, now = new Date()): Date {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).formatToParts(now);
+  const at = (type: string) => Number(parts.find((p) => p.type === type)!.value);
+  const sinceMidnight = ((at('hour') * 60 + at('minute')) * 60 + at('second')) * 1000 + now.getMilliseconds();
+  return new Date(now.getTime() - sinceMidnight);
 }
 
 export const pipelineConfig = (db: Db) => db.pipelineConfig.upsert({ where: { id: 1 }, create: {}, update: {} });
@@ -69,11 +79,10 @@ export async function createRender(db: Db, userId: string, scriptId: string, res
       if (!draft) throw new VideoError('Create and review the 360p preview first');
     }
 
-    const [today] = await tx.$queryRaw<{ count: number }[]>`
-      SELECT count(*)::int AS count FROM "RenderJob"
-      WHERE "userId" = ${userId}::uuid AND "status" NOT IN ('FAILED', 'BLOCKED')
-        AND "createdAt" >= (date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'UTC'`;
-    if (today!.count >= (plan?.dailyVideoLimit ?? config.dailyRenderLimit)) throw new VideoError('You have reached today’s video limit');
+    const today = await tx.renderJob.count({
+      where: { userId, status: { notIn: ['FAILED', 'BLOCKED'] }, createdAt: { gte: startOfDay('Asia/Kolkata') } },
+    });
+    if (today >= (plan?.dailyVideoLimit ?? config.dailyRenderLimit)) throw new VideoError('You have reached today’s video limit');
 
     const { scenes } = script.scenes as unknown as ScriptContent;
     const cost = scenes.reduce((sum, s) => sum + s.seconds, 0) * creditRate(config, resolution);
@@ -129,14 +138,11 @@ export async function failRender(db: Db, jobId: string, status: 'FAILED' | 'BLOC
 /** Counts a model call against Google's per-minute and per-day limits, or refuses. */
 function reserveGeneration(db: Db, clipId: string, daily: number, perMinute: number): Promise<boolean> {
   return db.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('video-model-quota'))`;
+    await lock(tx, 'video-model-quota');
     // Google's daily quota resets at midnight Pacific time.
-    const [used] = await tx.$queryRaw<{ day: number; minute: number }[]>`
-      SELECT
-        count(*) FILTER (WHERE "createdAt" >= (date_trunc('day', now() AT TIME ZONE 'America/Los_Angeles') AT TIME ZONE 'America/Los_Angeles') AT TIME ZONE 'UTC')::int AS day,
-        count(*) FILTER (WHERE "createdAt" >= (now() AT TIME ZONE 'UTC') - interval '1 minute')::int AS minute
-      FROM "GenerationRequest" WHERE "createdAt" >= (now() AT TIME ZONE 'UTC') - interval '2 days'`;
-    if (used!.day >= daily || used!.minute >= perMinute) return false;
+    const day = await tx.generationRequest.count({ where: { createdAt: { gte: startOfDay('America/Los_Angeles') } } });
+    const minute = await tx.generationRequest.count({ where: { createdAt: { gte: new Date(Date.now() - 60_000) } } });
+    if (day >= daily || minute >= perMinute) return false;
     await tx.generationRequest.create({ data: { clipId } });
     return true;
   });

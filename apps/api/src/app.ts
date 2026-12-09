@@ -34,7 +34,7 @@ class HealthController {
 
   @Get()
   async health() {
-    await this.db.$queryRaw`SELECT 1`;
+    await this.db.invoiceSettings.findUnique({ where: { id: 1 } }); // any read proves the database answers
     return { ok: true };
   }
 }

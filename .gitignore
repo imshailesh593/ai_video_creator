@@ -15,3 +15,4 @@ next-env.d.ts
 .storage/
 .pytest_cache/
 gemini-check/
+.firestore-queries.json

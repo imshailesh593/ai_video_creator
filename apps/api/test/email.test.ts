@@ -2,14 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { issueInvoice, splitTax } from '../src/billing/invoices.js';
-import { createDb } from '../src/db.js';
+import { createDb, resetDb } from '../src/db.js';
 import { flushEmails, queueEmail } from '../src/email/outbox.js';
 import type { EmailSender, Message } from '../src/email/sender.js';
 import { requestPayout, transitionPayout } from '../src/payouts/payouts.js';
 import { failRender } from '../src/videos/pipeline.js';
 
-if (!/@(127\.0\.0\.1|localhost):/.test(process.env.DATABASE_URL ?? '')) {
-  throw new Error('Tests only run against a local database');
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error('Tests only run against the Firestore emulator');
 }
 process.env.AUTH_RATE_LIMIT = '1000';
 
@@ -38,7 +38,7 @@ afterAll(async () => {
   await db.$disconnect();
 });
 beforeEach(async () => {
-  await db.$executeRawUnsafe('TRUNCATE "User", "AuditLog", "InvoiceCounter" CASCADE');
+  await resetDb(db);
   mail.sent = [];
   mail.down = false;
 });

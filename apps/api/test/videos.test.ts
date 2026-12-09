@@ -5,12 +5,12 @@ import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { applyCredits } from '../src/credits/credits.js';
-import { createDb } from '../src/db.js';
+import { createDb, resetDb } from '../src/db.js';
 import { AiError, type AiClient, type ClipInput } from '../src/videos/ai-client.js';
 import { advanceRender, createRender, sceneLengths } from '../src/videos/pipeline.js';
 
-if (!/@(127\.0\.0\.1|localhost):/.test(process.env.DATABASE_URL ?? '')) {
-  throw new Error('Tests only run against a local database');
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error('Tests only run against the Firestore emulator');
 }
 
 class StubAi implements AiClient {
@@ -62,9 +62,7 @@ afterAll(async () => {
   await rm(process.env.STORAGE_DIR!, { recursive: true, force: true });
 });
 beforeEach(async () => {
-  await db.$executeRawUnsafe(
-    'TRUNCATE "User", "PipelineConfig", "GenerationRequest", "AuditLog", "ReferralConfig", "Plan", "InvoiceSettings", "InvoiceCounter" CASCADE',
-  );
+  await resetDb(db);
   ai.clips = [];
   ai.stitches = 0;
   ai.fail = null;

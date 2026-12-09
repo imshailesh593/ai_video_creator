@@ -1,8 +1,8 @@
-import 'dotenv/config';
-import { defineConfig, env } from 'prisma/config';
+import { defineConfig } from 'prisma/config';
 
+// Prisma only generates TypeScript types and feeds scripts/gen-model.mjs from the
+// schema. The data lives in Firestore, so this address is never connected to.
 export default defineConfig({
   schema: 'prisma/schema.prisma',
-  migrations: { path: 'prisma/migrations' },
-  datasource: { url: env('DATABASE_URL') },
+  datasource: { url: 'postgresql://unused:unused@localhost:5432/unused' },
 });

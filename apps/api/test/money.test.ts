@@ -1,15 +1,15 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { applyCredits, InsufficientCredits } from '../src/credits/credits.js';
-import { createDb } from '../src/db.js';
+import { createDb, resetDb } from '../src/db.js';
 import { verifyCashfreeSignature } from '../src/payments/cashfree-signature.js';
 import { approvePayout, requestPayout, transitionPayout } from '../src/payouts/payouts.js';
 import { computeTds, taxYear } from '../src/payouts/tds.js';
 import { earningsSummary, syncCommission } from '../src/referrals/commissions.js';
 
 // This suite wipes tables, so it refuses to run anywhere but the local database.
-if (!/@(127\.0\.0\.1|localhost):/.test(process.env.DATABASE_URL ?? '')) {
-  throw new Error('Tests only run against a local database');
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error('Tests only run against the Firestore emulator');
 }
 
 const db = createDb();
@@ -17,9 +17,7 @@ const NOW = new Date('2026-12-08T06:00:00Z');
 const LATER = new Date('2027-01-15T06:00:00Z'); // past the hold period
 
 beforeEach(async () => {
-  await db.$executeRawUnsafe(
-    'TRUNCATE "User", "ReferralConfig", "AuditLog", "WebhookEvent", "Plan", "InvoiceSettings", "InvoiceCounter" RESTART IDENTITY CASCADE',
-  );
+  await resetDb(db);
   await db.referralConfig.create({
     data: { enabled: true, commissionBps: 2000, holdDays: 14, minPayoutPaise: 10_000 },
   });

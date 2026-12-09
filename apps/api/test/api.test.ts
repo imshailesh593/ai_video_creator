@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { base32Encode, currentStep, totpAt } from '../src/auth/totp.js';
-import { createDb } from '../src/db.js';
+import { createDb, resetDb } from '../src/db.js';
 import { syncCommission } from '../src/referrals/commissions.js';
 
-if (!/@(127\.0\.0\.1|localhost):/.test(process.env.DATABASE_URL ?? '')) {
-  throw new Error('Tests only run against a local database');
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error('Tests only run against the Firestore emulator');
 }
 process.env.AUTH_RATE_LIMIT = '1000';
 
@@ -14,9 +14,7 @@ let app: Awaited<ReturnType<typeof createApp>>;
 let base: string;
 
 beforeAll(async () => {
-  await db.$executeRawUnsafe(
-    'TRUNCATE "User", "ReferralConfig", "AuditLog", "WebhookEvent", "Plan", "InvoiceSettings", "InvoiceCounter" RESTART IDENTITY CASCADE',
-  );
+  await resetDb(db);
   app = await createApp();
   await app.listen(0, '127.0.0.1');
   base = await app.getUrl();

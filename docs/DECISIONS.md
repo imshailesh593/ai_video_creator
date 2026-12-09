@@ -43,13 +43,22 @@
 - Customers are emailed about payments and refunds, videos ready or failed, payout results and password changes.
 - These are saved with the event and sent by a job, retried 5 times and dropped after two days. A repeat is possible if the process dies mid-send.
 
+## Data layer (Firestore)
+
+- The API still talks to the database through Prisma-shaped calls, but `src/firestore/` runs them on Firestore. Prisma is kept only for the generated types and `schema.prisma`; `npm run db:generate` also rebuilds `src/firestore/model.ts` from it.
+- Writes inside a transaction are held and applied together at the end. Unique fields are enforced with `_unique/<key>` documents, and per-user and per-quota locks are `_locks/<name>` documents.
+- Equality, `in` and one range filter run in Firestore. Everything else (not, OR, contains, relation filters) is filtered in memory, so admin searches and counts read the whole collection. Fine at small scale, not at large.
+- `npm test` (79 tests) runs against the Firestore emulator and then writes `apps/api/firestore.indexes.json`. The emulator does not check indexes, so deploy that file with `firebase deploy --only firestore:indexes` before first use.
+- **Not yet proved on real Firestore:** two admins or a double click at the same moment, the roughly 1 write per second limit on one document (the invoice counter and user lock documents), and the free-tier quotas. Test these on a real project before launch.
+- Not built: daily encrypted backups to a private bucket.
+
 ## Revised SOW (received 9 December 2026): what changes
 
 Read against what is built. Items marked **decide** need the client or you before work starts.
 
 | Revised SOW says | Built today | Work |
 | --- | --- | --- |
-| **No Cloud SQL, Supabase or Neon; Firestore / Datastore instead** | Postgres with Prisma, row locks, partial unique indexes | **decide.** The whole data layer must be rewritten, and every money rule re-proved |
+| No Cloud SQL, Supabase or Neon; Firestore instead | **Done (branch `firestore-migration`).** See "Data layer" below | Run the real-Firestore checks below before launch |
 | No 360p preview; script check, then 720p directly | 360p draft, approve, then 720p or 1080p | Change the render flow, credit rates and screens |
 | Two video models: Veo 3.1 Lite (8 s clips) and Gemini Omni 1.2 Flash (15 s clips), chosen by admin routing | Gemini Omni only | Add Veo to the AI service, a model setting per video, and an admin routing control |
 | Videos of 15-30 s (20 s default), up to 60 s | 30-60 s | Change limits and defaults |

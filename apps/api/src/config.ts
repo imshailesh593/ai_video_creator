@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 const schema = z.object({
   PORT: z.coerce.number().default(4000),
+  FIRESTORE_PROJECT_ID: z.string().min(1), // read by the database client; FIRESTORE_EMULATOR_HOST points it at the emulator
   JWT_SECRET: z.string().min(32),
   DATA_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64'),
   TRUST_PROXY_HOPS: z.coerce.number().default(1),
@@ -52,6 +53,7 @@ export function config() {
   if (isProduction() && (env.STORAGE === 'local' || env.QUEUE === 'local')) {
     throw new Error('Production needs STORAGE=r2 and QUEUE=cloud-tasks');
   }
+  if (isProduction() && process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Production cannot use the Firestore emulator');
   if (isProduction() && env.PAYMENTS === 'fake') throw new Error('Production cannot use fake payments');
   if (isProduction() && env.PAYOUTS === 'fake') throw new Error('Production cannot use fake payouts (use PAYOUTS=off)');
   if (isProduction() && env.EMAIL === 'console') throw new Error('Production cannot log emails (use smtp or off)');

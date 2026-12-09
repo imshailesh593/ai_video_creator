@@ -6,11 +6,11 @@ import {
 } from '../src/billing/billing.js';
 import { FakeGateway } from '../src/billing/gateway.js';
 import { splitTax } from '../src/billing/invoices.js';
-import { createDb } from '../src/db.js';
+import { createDb, resetDb } from '../src/db.js';
 import { createRender } from '../src/videos/pipeline.js';
 
-if (!/@(127\.0\.0\.1|localhost):/.test(process.env.DATABASE_URL ?? '')) {
-  throw new Error('Tests only run against a local database');
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error('Tests only run against the Firestore emulator');
 }
 process.env.AUTH_RATE_LIMIT = '1000';
 process.env.CASHFREE_WEBHOOK_SECRET = 'test-webhook-secret';
@@ -31,9 +31,7 @@ afterAll(async () => {
   await db.$disconnect();
 });
 beforeEach(async () => {
-  await db.$executeRawUnsafe(
-    'TRUNCATE "User", "ReferralConfig", "AuditLog", "WebhookEvent", "Plan", "PipelineConfig", "InvoiceSettings", "InvoiceCounter" CASCADE',
-  );
+  await resetDb(db);
   await db.invoiceSettings.create({
     data: { id: 1, legalName: 'Test Seller', address: 'Pune', gstin: '27ABCDE1234F1Z5', stateCode: '27' },
   });

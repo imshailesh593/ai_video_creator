@@ -33,13 +33,14 @@ export class RenderRunner implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** Jobs nobody has touched for an hour have lost their queue task. */
   async sweep() {
-    const stale = await this.db.$queryRaw<{ id: string }[]>`
-      SELECT j.id FROM "RenderJob" j
-      WHERE j.status IN ('QUEUED', 'GENERATING', 'STITCHING')
-        AND (j."leaseUntil" IS NULL OR j."leaseUntil" < now() AT TIME ZONE 'UTC')
-        AND GREATEST(j."createdAt", COALESCE((SELECT max(c."requestedAt") FROM "Clip" c WHERE c."jobId" = j.id), j."createdAt"))
-            < (now() AT TIME ZONE 'UTC') - interval '1 hour'
-      LIMIT 100`;
+    const idle = await this.db.renderJob.findMany({
+      where: { status: { in: ACTIVE }, OR: [{ leaseUntil: null }, { leaseUntil: { lt: new Date() } }] },
+      include: { clips: { select: { requestedAt: true } } },
+    });
+    const cutoff = Date.now() - 3_600_000;
+    const stale = idle
+      .filter((job) => Math.max(job.createdAt.getTime(), ...job.clips.map((c) => c.requestedAt?.getTime() ?? 0)) < cutoff)
+      .slice(0, 100);
     for (const { id } of stale) await this.queue.enqueue(id);
     return stale.length;
   }

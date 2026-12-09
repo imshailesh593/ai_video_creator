@@ -2,7 +2,7 @@
 
 | Folder | What it is | Local address |
 | --- | --- | --- |
-| `apps/api` | NestJS + Prisma API | http://localhost:4000 |
+| `apps/api` | NestJS API on Firestore | http://localhost:4000 |
 | `apps/web` | Customer panel (Next.js 16) | http://localhost:3000 |
 | `apps/admin` | Admin panel (Refine + Vite) | http://localhost:3001 |
 | `services/ai` | Python service: scripts, clips, FFmpeg stitching | http://localhost:8000 |
@@ -14,10 +14,9 @@ Needs Node 22+, Docker, Python 3.12 and FFmpeg.
 
 ```sh
 npm install
-npm run db:up
+npm run db:up   # starts the Firestore emulator
 cp apps/api/.env.example apps/api/.env   # then fill in the secrets
 cp services/ai/.env.example services/ai/.env   # same AI_SERVICE_TOKEN as the API
-npm run db:migrate
 python -m venv services/ai/.venv
 services/ai/.venv/Scripts/pip install -r services/ai/requirements-dev.txt   # Linux/macOS: .venv/bin/pip
 ```
