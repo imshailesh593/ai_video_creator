@@ -38,9 +38,9 @@ ${description}
 Download the ${kind === 'INVOICE' ? 'invoice' : 'credit note'}: ${link('/dashboard/billing')}`,
 });
 
-export const videoReady = (title: string, preview: boolean, projectId: string) => ({
-  subject: preview ? 'Your preview is ready' : 'Your video is ready',
-  text: `${preview ? 'The preview' : 'The video'} for "${title}" is ready.
+export const videoReady = (title: string, projectId: string) => ({
+  subject: 'Your video is ready',
+  text: `The video for "${title}" is ready.
 
 ${link(`/dashboard/videos/${projectId}`)}`,
 });

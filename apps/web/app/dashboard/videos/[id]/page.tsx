@@ -5,7 +5,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 
-type Resolution = '360p' | '720p' | '1080p';
+type Resolution = '360p' | '720p' | '1080p'; // 360p only on videos made before the preview was dropped
+type Quality = '720p' | '1080p';
 interface Render {
   id: string; scriptId: string; resolution: Resolution; status: string; creditCost: number;
   clipsDone: number; clipsTotal: number; message: string | null; videoUrl: string | null; downloadUrl: string | null;
@@ -36,7 +37,7 @@ function progress(render: Render) {
 export default function VideoPage() {
   const { id } = useParams<{ id: string }>();
   const project = useLoad<Project>(`/projects/${id}`);
-  const options = useLoad<{ enabled: boolean; maxResolution: Resolution; creditsPerSecond: Record<Resolution, number> }>('/videos/options');
+  const options = useLoad<{ enabled: boolean; maxResolution: Quality; creditsPerSecond: Record<Quality, number> }>('/videos/options');
   const me = useLoad<{ credits: number }>('/me');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -71,8 +72,7 @@ export default function VideoPage() {
   if (!project.data) return <p>Loading…</p>;
   const { title, script, renders, aspectRatio, targetSeconds } = project.data;
   const current = renders.filter((r) => r.scriptId === script?.id);
-  const previewReady = current.some((r) => r.resolution === '360p' && r.status === 'COMPLETED');
-  const cost = (resolution: Resolution) => targetSeconds * (options.data?.creditsPerSecond[resolution] ?? 0);
+  const cost = (resolution: Quality) => targetSeconds * (options.data?.creditsPerSecond[resolution] ?? 0);
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,7 +85,7 @@ export default function VideoPage() {
     void run(() => api.request('PUT', `/projects/${id}/script`, { style: form.get('style'), scenes }));
   }
 
-  const renderButton = (resolution: Resolution, label: string) => (
+  const renderButton = (resolution: Quality, label: string) => (
     <button
       className="btn"
       disabled={busy || dirty || current.some((r) => r.resolution === resolution && ACTIVE.includes(r.status))}
@@ -147,24 +147,15 @@ export default function VideoPage() {
       {script?.approved && (
         <div className="card space-y-3">
           <h2 className="font-semibold">Create the video</h2>
-          {!previewReady ? (
-            <>
-              <p className="text-sm text-slate-600">Start with a low-cost 360p preview.</p>
-              {renderButton('360p', 'Make preview')}
-            </>
-          ) : (
-            <>
-              <p className="text-sm text-slate-600">
-                Happy with the preview? The HD video is generated afresh from the same script, so details can differ from the preview.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {options.data?.maxResolution !== '360p' && renderButton('720p', 'Make 720p')}
-                {options.data?.maxResolution === '1080p' && renderButton('1080p', 'Make 1080p')}
-              </div>
-              {options.data && options.data.maxResolution !== '1080p' && (
-                <p className="text-sm text-slate-500">Your plan goes up to {options.data.maxResolution}.</p>
-              )}
-            </>
+          <p className="text-sm text-slate-600">
+            Your script is approved. Credits are used when you start, and returned if the video cannot be made.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {renderButton('720p', 'Make 720p')}
+            {options.data?.maxResolution === '1080p' && renderButton('1080p', 'Make 1080p')}
+          </div>
+          {options.data && options.data.maxResolution !== '1080p' && (
+            <p className="text-sm text-slate-500">Your plan goes up to {options.data.maxResolution}.</p>
           )}
         </div>
       )}
@@ -173,7 +164,7 @@ export default function VideoPage() {
         {renders.map((r) => (
           <div key={r.id} className="card space-y-2">
             <p className="text-sm font-semibold">
-              {r.resolution === '360p' ? 'Preview (360p)' : r.resolution}
+              {r.resolution === '360p' ? 'Preview (360p), earlier' : r.resolution}
               {r.scriptId !== script?.id && <span className="ml-2 font-normal text-slate-500">earlier script</span>}
             </p>
             {ACTIVE.includes(r.status) && <p className="text-sm text-slate-600" role="status">{progress(r)}</p>}

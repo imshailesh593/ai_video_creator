@@ -69,11 +69,11 @@ export function Plans() {
           {input('price', 'Monthly price in ₹, GST included', plan ? plan.pricePaise / 100 : undefined, { type: 'number', min: 1, max: 15000, step: '0.01' })}
           {input('gst', 'GST %', plan ? plan.gstRateBps / 100 : 18, { type: 'number', min: 0, max: 28, step: '0.01' })}
           {input('monthlyCredits', 'Credits per month', plan?.monthlyCredits, { type: 'number', min: 0 })}
-          {input('dailyVideoLimit', 'Videos per day (previews count)', plan?.dailyVideoLimit ?? 3, { type: 'number', min: 1 })}
+          {input('dailyVideoLimit', 'Videos per day', plan?.dailyVideoLimit ?? 3, { type: 'number', min: 1 })}
           <label className="block">
             <span className="label">Highest quality</span>
             <select className="field" name="maxResolution" defaultValue={plan?.maxResolution ?? '720p'}>
-              <option>360p</option><option>720p</option><option>1080p</option>
+              <option>720p</option><option>1080p</option>
             </select>
           </label>
           <label className="flex items-center gap-2 text-sm font-medium">

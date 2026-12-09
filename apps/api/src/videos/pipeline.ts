@@ -14,9 +14,10 @@ import type { JobStatus, Resolution } from '../generated/prisma/client.js';
 
 export class VideoError extends Error {}
 
-export const RESOLUTIONS = { '360p': 'P360', '720p': 'P720', '1080p': 'P1080' } as const;
+/** New videos are made at 720p or 1080p. P360 stays in the enum only for videos made before the preview was dropped. */
+export const RESOLUTIONS = { '720p': 'P720', '1080p': 'P1080' } as const;
 export type ResolutionName = keyof typeof RESOLUTIONS;
-export const resolutionName = (r: Resolution) => ({ P360: '360p', P720: '720p', P1080: '1080p' })[r] as ResolutionName;
+export const resolutionName = (r: Resolution) => ({ P360: '360p', P720: '720p', P1080: '1080p' })[r];
 
 export const ACTIVE: JobStatus[] = ['QUEUED', 'GENERATING', 'STITCHING'];
 const MAX_ATTEMPTS = 3;
@@ -33,12 +34,10 @@ export function sceneLengths(totalSeconds: number): number[] {
 export const pipelineConfig = (db: Db) => db.pipelineConfig.upsert({ where: { id: 1 }, create: {}, update: {} });
 
 export function creditRate(
-  config: { creditsPerSecond360: number; creditsPerSecond720: number; creditsPerSecond1080: number },
+  config: { creditsPerSecond720: number; creditsPerSecond1080: number },
   resolution: ResolutionName,
 ) {
-  return { '360p': config.creditsPerSecond360, '720p': config.creditsPerSecond720, '1080p': config.creditsPerSecond1080 }[
-    resolution
-  ];
+  return { '720p': config.creditsPerSecond720, '1080p': config.creditsPerSecond1080 }[resolution];
 }
 
 /** Charges credits and creates the job together, or does neither. */
@@ -56,18 +55,13 @@ export async function createRender(db: Db, userId: string, scriptId: string, res
 
     // A paid plan sets its own limits; without one, the global daily limit applies.
     const plan = (await entitlement(tx, userId))?.plan;
-    if (plan && Number.parseInt(resolution) > Number.parseInt(plan.maxResolution)) {
-      throw new VideoError(`Your plan goes up to ${plan.maxResolution}`);
-    }
+    // 720p is the lowest we make, so an old plan capped at 360p still gets it.
+    const planMax = plan && Math.max(720, Number.parseInt(plan.maxResolution));
+    if (planMax && Number.parseInt(resolution) > planMax) throw new VideoError(`Your plan goes up to ${planMax}p`);
 
     const level = RESOLUTIONS[resolution];
     const running = await tx.renderJob.findFirst({ where: { scriptId, resolution: level, status: { in: ACTIVE } } });
     if (running) return running; // double click
-
-    if (level !== 'P360') {
-      const draft = await tx.renderJob.count({ where: { scriptId, resolution: 'P360', status: 'COMPLETED' } });
-      if (!draft) throw new VideoError('Create and review the 360p preview first');
-    }
 
     const [today] = await tx.$queryRaw<{ count: number }[]>`
       SELECT count(*)::int AS count FROM "RenderJob"
@@ -204,7 +198,7 @@ export async function advanceRender(db: Db, ai: AiClient, jobId: string): Promis
           data: { status: 'COMPLETED', outputKey, completedAt: new Date(), leaseUntil: null },
         });
         if (done.count) {
-          const message = videoReady(project.title, job.resolution === 'P360', project.id);
+          const message = videoReady(project.title, project.id);
           await queueEmail(tx, job.userId, `render:${jobId}`, message);
         }
       });

@@ -41,7 +41,6 @@ const renderQuery = page.extend({
 });
 const pipelineBody = z.object({
   enabled: z.boolean(),
-  creditsPerSecond360: z.number().int().min(0).max(1000),
   creditsPerSecond720: z.number().int().min(0).max(1000),
   creditsPerSecond1080: z.number().int().min(0).max(1000),
   dailyRenderLimit: z.number().int().min(1).max(1000),

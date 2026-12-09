@@ -20,7 +20,7 @@ const planBody = z.object({
   gstRateBps: z.number().int().min(0).max(2800),
   monthlyCredits: z.number().int().min(0).max(1_000_000),
   dailyVideoLimit: z.number().int().min(1).max(1000),
-  maxResolution: z.enum(['360p', '720p', '1080p']),
+  maxResolution: z.enum(['720p', '1080p']),
   active: z.boolean(),
 });
 const settingsBody = z

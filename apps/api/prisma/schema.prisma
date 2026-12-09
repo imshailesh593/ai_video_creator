@@ -418,7 +418,6 @@ model GenerationRequest {
 model PipelineConfig {
   id                     Int      @id @default(1)
   enabled                Boolean  @default(true)
-  creditsPerSecond360    Int      @default(1)
   creditsPerSecond720    Int      @default(3)
   creditsPerSecond1080   Int      @default(5)
   dailyRenderLimit       Int      @default(10) // per user, until plans exist

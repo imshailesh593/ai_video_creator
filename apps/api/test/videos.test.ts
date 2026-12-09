@@ -109,43 +109,39 @@ describe('creating a render', () => {
   it('charges once for a double click', async () => {
     const { user, script } = await setup();
     const [a, b] = await Promise.all([
-      createRender(db, user.id, script.id, '360p'),
-      createRender(db, user.id, script.id, '360p'),
+      createRender(db, user.id, script.id, '720p'),
+      createRender(db, user.id, script.id, '720p'),
     ]);
     expect(a.id).toBe(b.id);
-    expect(await balance(user.id)).toBe(470); // 30 s × 1
+    expect(await balance(user.id)).toBe(410); // 30 s × 3
   });
 
   it('creates nothing without enough credits', async () => {
     const { user, script } = await setup(10);
-    await expect(createRender(db, user.id, script.id, '360p')).rejects.toThrow('Not enough credits');
+    await expect(createRender(db, user.id, script.id, '720p')).rejects.toThrow('Not enough credits');
     expect(await db.renderJob.count()).toBe(0);
   });
 
-  it('requires a finished preview before HD, and someone else’s script is invisible', async () => {
+  it('goes straight to HD, and someone else’s script is invisible', async () => {
     const { user, script } = await setup();
-    await expect(createRender(db, user.id, script.id, '720p')).rejects.toThrow('preview first');
     const stranger = await setup();
-    await expect(createRender(db, stranger.user.id, script.id, '360p')).rejects.toThrow('not found');
-
-    const draft = await createRender(db, user.id, script.id, '360p');
-    await drive(draft.id);
-    await expect(createRender(db, user.id, script.id, '720p')).resolves.toMatchObject({ creditCost: 90 });
+    await expect(createRender(db, stranger.user.id, script.id, '720p')).rejects.toThrow('not found');
+    await expect(createRender(db, user.id, script.id, '720p')).resolves.toMatchObject({ creditCost: 90, resolution: 'P720' });
   });
 
   it('enforces the daily limit', async () => {
     const { user, script } = await setup();
     await db.pipelineConfig.create({ data: { dailyRenderLimit: 1 } });
-    await createRender(db, user.id, script.id, '360p');
+    await createRender(db, user.id, script.id, '720p');
     const second = await scriptFor(user.id);
-    await expect(createRender(db, user.id, second.id, '360p')).rejects.toThrow('limit');
+    await expect(createRender(db, user.id, second.id, '720p')).rejects.toThrow('limit');
   });
 });
 
 describe('running a render', () => {
   it('generates each clip, stitches once and completes', async () => {
     const { user, script } = await setup();
-    const { id } = await createRender(db, user.id, script.id, '360p');
+    const { id } = await createRender(db, user.id, script.id, '720p');
     await drive(id);
     expect(await job(id)).toMatchObject({ status: 'COMPLETED', outputKey: `renders/${id}/video.mp4` });
     expect(ai.clips).toHaveLength(2);
@@ -156,7 +152,7 @@ describe('running a render', () => {
 
   it('does not pay twice when a task is delivered twice at once', async () => {
     const { user, script } = await setup();
-    const { id } = await createRender(db, user.id, script.id, '360p');
+    const { id } = await createRender(db, user.id, script.id, '720p');
     ai.delayMs = 300;
     const results = await Promise.all([advanceRender(db, ai, id), advanceRender(db, ai, id)]);
     expect(ai.clips).toHaveLength(1);
@@ -165,7 +161,7 @@ describe('running a render', () => {
 
   it('refunds a content block', async () => {
     const { user, script } = await setup();
-    const { id } = await createRender(db, user.id, script.id, '360p');
+    const { id } = await createRender(db, user.id, script.id, '720p');
     ai.fail = new AiError('BLOCKED', 'nope');
     await drive(id);
     expect((await job(id)).status).toBe('BLOCKED');
@@ -174,7 +170,7 @@ describe('running a render', () => {
 
   it('retries a temporary failure three times, then refunds', async () => {
     const { user, script } = await setup();
-    const { id } = await createRender(db, user.id, script.id, '360p');
+    const { id } = await createRender(db, user.id, script.id, '720p');
     ai.fail = new AiError('TRANSIENT', 'timeout');
     expect(await advanceRender(db, ai, id)).toBe(30);
     expect(await advanceRender(db, ai, id)).toBe(60);
@@ -185,7 +181,7 @@ describe('running a render', () => {
 
   it('waits out Google quota without giving up', async () => {
     const { user, script } = await setup();
-    const { id } = await createRender(db, user.id, script.id, '360p');
+    const { id } = await createRender(db, user.id, script.id, '720p');
     ai.fail = new AiError('QUOTA', '429');
     for (let i = 0; i < 5; i++) expect(await advanceRender(db, ai, id)).toBe(600);
     expect((await job(id)).status).toBe('GENERATING');
@@ -197,7 +193,7 @@ describe('running a render', () => {
   it('does not call the model once our own daily count is used up', async () => {
     const { user, script } = await setup();
     await db.pipelineConfig.create({ data: { providerDailyLimit: 1 } });
-    const { id } = await createRender(db, user.id, script.id, '360p');
+    const { id } = await createRender(db, user.id, script.id, '720p');
     expect(await advanceRender(db, ai, id)).toBe(0);
     expect(await advanceRender(db, ai, id)).toBe(600);
     expect(ai.clips).toHaveLength(1);
@@ -234,13 +230,13 @@ describe('video API', () => {
     }, auth);
     const at = `/projects/${created.body.id}`;
     expect((await call('POST', `${at}/script`, {}, auth)).status).toBe(201);
-    expect((await call('POST', `${at}/renders`, { resolution: '360p' }, auth)).body.message).toContain('Approve');
+    expect((await call('POST', `${at}/renders`, { resolution: '720p' }, auth)).body.message).toContain('Approve');
     expect((await call('POST', `${at}/script/approve`, {}, auth)).status).toBe(200);
-    expect((await call('POST', `${at}/renders`, { resolution: '360p' }, auth)).body.message).toContain('credits');
+    expect((await call('POST', `${at}/renders`, { resolution: '720p' }, auth)).body.message).toContain('credits');
 
     const me = await call('GET', '/me', undefined, auth);
     await applyCredits(db, { userId: me.body.id, delta: 100, reason: 'PLAN_GRANT', idempotencyKey: randomUUID() });
-    const render = await call('POST', `${at}/renders`, { resolution: '360p' }, auth);
+    const render = await call('POST', `${at}/renders`, { resolution: '720p' }, auth);
     expect(queued.at(-1)).toBe(render.body.id);
 
     const other = await signUp('other@example.com');

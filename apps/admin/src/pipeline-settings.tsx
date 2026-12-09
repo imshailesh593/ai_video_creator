@@ -3,10 +3,9 @@ import { api } from './providers';
 import { Page } from './ui';
 
 const fields = {
-  creditsPerSecond360: 'Credits per second, 360p preview',
   creditsPerSecond720: 'Credits per second, 720p',
   creditsPerSecond1080: 'Credits per second, 1080p',
-  dailyRenderLimit: 'Videos per customer per day (previews count)',
+  dailyRenderLimit: 'Videos per customer per day ',
   dailyScriptLimit: 'Scripts per customer per day',
   providerDailyLimit: 'Google daily generation limit (Tier 1: 40, Tier 2: 200)',
   providerPerMinuteLimit: 'Google per-minute limit (Tier 1: 8)',

@@ -20,7 +20,7 @@ export default function Pricing() {
             <p className="text-3xl font-bold">{rupees(p.pricePaise)}<span className="text-sm font-normal text-slate-500"> / month</span></p>
             <ul className="space-y-1 text-sm text-slate-600">
               <li>{p.monthlyCredits} credits every month</li>
-              <li>Up to {p.dailyVideoLimit} videos a day, previews included</li>
+              <li>Up to {p.dailyVideoLimit} videos a day</li>
               <li>Quality up to {p.maxResolution}</li>
             </ul>
             <Link className="btn" href="/dashboard/billing">Choose {p.name}</Link>

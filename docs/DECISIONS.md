@@ -50,7 +50,7 @@ Read against what is built. Items marked **decide** need the client or you befor
 | Revised SOW says | Built today | Work |
 | --- | --- | --- |
 | No Cloud SQL, Supabase or Neon; Firestore / Datastore instead | Postgres with Prisma, row locks, partial unique indexes | **Decided: keep the existing Postgres.** A Firestore version exists on branch `firestore-migration` (not merged). Hosting for Postgres still to be chosen, because the SOW rules out Cloud SQL, Supabase and Neon |
-| No 360p preview; script check, then 720p directly | 360p draft, approve, then 720p or 1080p | Change the render flow, credit rates and screens |
+| No 360p preview; script check, then 720p directly | **Done.** Approve the script, then make 720p (or 1080p if the plan allows) | None |
 | Two video models: Veo 3.1 Lite (8 s clips) and Gemini Omni 1.2 Flash (15 s clips), chosen by admin routing | Gemini Omni only | Add Veo to the AI service, a model setting per video, and an admin routing control |
 | Videos of 15-30 s (20 s default), up to 60 s | 30-60 s | Change limits and defaults |
 | Google Cloud TTS voiceover (24-word default) | Voice comes from the video model | Add TTS and mix the audio |
@@ -94,14 +94,13 @@ Read against what is built. Items marked **decide** need the client or you befor
 - Credits are charged when a render starts and returned if it fails or is blocked. Google may still bill the platform owner for those calls.
 - Temporary errors are tried 3 times; Google quota errors wait and do not count.
 - Clips are up to 15 s (30 s video = 2 clips). Scenes are joined with a short fade; on-screen text is drawn by FFmpeg, not by the model.
-- Default credit rates (1 / 3 / 5 per second for 360p / 720p / 1080p) are placeholders, editable in the admin panel.
+- Videos are made at 720p or 1080p, straight after the script is approved; there is no 360p preview. Default credit rates (3 / 5 per second for 720p / 1080p) are placeholders, editable in the admin panel. Videos made earlier as 360p previews still show in the customer's list, and a plan capped at 360p is treated as 720p.
 - Stitching runs in the Python service on Cloud Run, not in separate Cloud Run Jobs as the SOW describes. It needs a request timeout of 30 minutes.
 
 ## Technical risks to test early
 
 - **Gemini has not been called yet.** The integration follows the documentation and SDK 3.8. With a key, run `python -m app.check_gemini` in `services/ai` first.
-- **Gemini quota.** Tier 1 is 40 generations per day. A 30 s video with two previews and one final uses 6, so about 6 finished videos per day. Tier 2 (200) gives about 33; 500 per month needs about 17.
-- **Draft vs final.** No upscale is documented, so the HD render is a new generation and can differ from the approved preview. The customer screen says so. Editing from the draft (`previous_interaction_id`, stored per clip) could be tried.
+- **Gemini quota.** Tier 1 is 40 generations per day. A 30 s video uses 2, so about 20 finished videos per day, if none are retried or redone. Tier 2 (200) gives about 100; 500 per month needs about 17.
 - **Marathi voiceover** quality from the video model is untested. External text-to-speech is the fallback.
 - **1080p** is upscaled by Google, per their documentation.
 - **Cashfree has not been called yet.** Test these first with sandbox keys, as the documentation does not settle them:

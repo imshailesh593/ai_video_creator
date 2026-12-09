@@ -219,8 +219,26 @@ describe('plan limits', () => {
     const first = await script(1);
 
     await expect(createRender(db, user.id, first.id, '1080p')).rejects.toThrow('up to 720p');
-    await createRender(db, user.id, first.id, '360p');
-    await expect(createRender(db, user.id, (await script(2)).id, '360p')).rejects.toThrow('video limit');
+    await createRender(db, user.id, first.id, '720p');
+    await expect(createRender(db, user.id, (await script(2)).id, '720p')).rejects.toThrow('video limit');
+  });
+});
+
+describe('old 360p plans', () => {
+  it('still get 720p, the lowest quality we make now', async () => {
+    const { user } = await paidCustomer();
+    await db.plan.updateMany({ data: { maxResolution: '360p' } });
+    const project = await db.videoProject.create({ data: { userId: user.id, title: 't', brief: {}, targetSeconds: 30 } });
+    const script = await db.script.create({
+      data: {
+        projectId: project.id,
+        version: 1,
+        approvedAt: new Date(),
+        scenes: { style: 's', scenes: [{ seconds: 15, visual: 'v', voiceover: '', overlayText: '' }] },
+      },
+    });
+    await expect(createRender(db, user.id, script.id, '1080p')).rejects.toThrow('Your plan goes up to');
+    await expect(createRender(db, user.id, script.id, '720p')).resolves.toMatchObject({ resolution: 'P720' });
   });
 });
 

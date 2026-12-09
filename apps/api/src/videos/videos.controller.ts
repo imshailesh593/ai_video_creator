@@ -32,7 +32,7 @@ const scriptBody = z.object({
   style: text(1000).min(3),
   scenes: z.array(z.object({ visual: text(1500).min(3), voiceover: text(600), overlayText: text(80) })).min(1).max(6),
 });
-const renderBody = z.object({ resolution: z.enum(['360p', '720p', '1080p']) });
+const renderBody = z.object({ resolution: z.enum(['720p', '1080p']) });
 
 const IMAGE_TYPES = [
   { mime: 'image/jpeg', extension: 'jpg', matches: (b: Buffer) => b.subarray(0, 3).toString('hex') === 'ffd8ff' },
@@ -60,9 +60,8 @@ export class VideosController {
     const current = await entitlement(this.db, id);
     return {
       enabled: config.enabled,
-      maxResolution: current?.plan.maxResolution ?? '1080p',
+      maxResolution: current?.plan.maxResolution === '1080p' || !current ? '1080p' : '720p',
       creditsPerSecond: {
-        '360p': creditRate(config, '360p'),
         '720p': creditRate(config, '720p'),
         '1080p': creditRate(config, '1080p'),
       },
