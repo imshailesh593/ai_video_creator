@@ -11,7 +11,7 @@ import { AuthGuard, CurrentUser, type Principal } from '../http/guards.js';
 import { AI, DB, QUEUE, STORAGE } from '../http/tokens.js';
 import { Zod } from '../http/validation.js';
 import { AiError, type AiClient, type Brief, type ScriptContent } from './ai-client.js';
-import { MODEL_MAX_SECONDS, createRender, creditRate, pipelineConfig, resolutionName, sceneLengths } from './pipeline.js';
+import { MODEL_MAX_SECONDS, createRender, creditRate, maxVoiceoverWords, pipelineConfig, resolutionName, sceneLengths, wordCount } from './pipeline.js';
 import type { VideoModel } from '../generated/prisma/client.js';
 import type { RenderQueue } from './queue.js';
 import type { Storage } from './storage.js';
@@ -195,6 +195,12 @@ export class VideosController {
     // Edits keep the model the script was written for, so scene lengths stay valid.
     const lengths = sceneLengths(project.targetSeconds, MODEL_MAX_SECONDS[latest.videoModel]);
     if (body.scenes.length !== lengths.length) throw new BadRequestException(`This video has ${lengths.length} scenes`);
+    body.scenes.forEach((scene, i) => {
+      const limit = maxVoiceoverWords(lengths[i]!);
+      if (wordCount(scene.voiceover) > limit) {
+        throw new BadRequestException(`Scene ${i + 1}: the voiceover is too long for ${lengths[i]} seconds. Use ${limit} words or fewer.`);
+      }
+    });
     await this.saveVersion(
       id,
       { style: body.style, scenes: body.scenes.map((s, i) => ({ ...s, seconds: lengths[i]! })) },

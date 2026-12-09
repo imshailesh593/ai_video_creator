@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.stitch import overlay_file, probe
+from app.stitch import audible, overlay_file, probe
 
 TOKEN = "t" * 40
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -21,7 +21,7 @@ def client(tmp_path, monkeypatch):
 
 def clip(key: str, visual: str = "a shop") -> dict:
     return {
-        "style": "warm", "visual": visual, "voiceover": "नमस्कार", "language": "mr", "seconds": 3,
+        "style": "warm", "visual": visual, "language": "mr", "seconds": 3,
         "resolution": "360p", "aspect_ratio": "9:16", "output_key": key,
     }
 
@@ -45,7 +45,8 @@ def test_generates_and_stitches_with_marathi_text(client, tmp_path):
     for n in (1, 2):
         assert client.post("/v1/clips", json=clip(f"job/clip{n}.mp4", f"scene {n}"), headers=AUTH).status_code == 200
     body = {
-        "clips": [{"key": f"job/clip{n}.mp4", "overlay_text": "आजच भेट द्या {\\b0}"} for n in (1, 2)],
+        "clips": [{"key": f"job/clip{n}.mp4", "overlay_text": "आजच भेट द्या {\\b0}", "voiceover": "आजच भेट द्या"} for n in (1, 2)],
+        "language": "mr",
         "resolution": "360p", "aspect_ratio": "9:16", "output_key": "job/final.mp4",
     }
     response = client.post("/v1/stitch", json=body, headers=AUTH)
@@ -55,6 +56,7 @@ def test_generates_and_stitches_with_marathi_text(client, tmp_path):
     streams = {s["codec_type"]: s for s in probe(tmp_path / "job/final.mp4")["streams"]}
     assert (streams["video"]["width"], streams["video"]["height"]) == (360, 640)
     assert streams["audio"]["sample_rate"] == "48000"
+    assert audible(tmp_path / "job/final.mp4")
 
 
 def test_overlay_text_cannot_inject_formatting_commands():
@@ -85,3 +87,23 @@ def test_veo_asks_for_the_next_size_up():
     from app.providers import veo_seconds
 
     assert [veo_seconds(n) for n in (3, 4, 5, 6, 7, 8)] == [4, 4, 6, 6, 8, 8]
+
+
+def test_google_tts_asks_for_the_right_voice(tmp_path):
+    from types import SimpleNamespace
+
+    from app.providers import GoogleTts
+
+    seen = {}
+    tts = GoogleTts.__new__(GoogleTts)
+    from google.cloud import texttospeech
+
+    tts.api = texttospeech
+    tts.voices = {"mr": "mr-IN-Test"}
+    tts.client = SimpleNamespace(
+        synthesize_speech=lambda **kw: seen.update(kw) or SimpleNamespace(audio_content=b"RIFFdata")
+    )
+    target = tmp_path / "v.wav"
+    tts.speak("नमस्कार", "mr", target)
+    assert seen["voice"].language_code == "mr-IN" and seen["voice"].name == "mr-IN-Test"
+    assert seen["input"].text == "नमस्कार" and target.read_bytes() == b"RIFFdata"

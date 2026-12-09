@@ -16,6 +16,7 @@ if (!/@(127\.0\.0\.1|localhost):/.test(process.env.DATABASE_URL ?? '')) {
 class StubAi implements AiClient {
   clips: ClipInput[] = [];
   stitches = 0;
+  stitched: { clips: { voiceover: string }[]; language: string }[] = [];
   fail: AiError | null = null;
   delayMs = 0;
   storageDir = '';
@@ -32,8 +33,9 @@ class StubAi implements AiClient {
     if (this.fail) throw this.fail;
     return { providerRef: 'ref' };
   }
-  async stitch(input: { outputKey: string }) {
+  async stitch(input: { outputKey: string; clips: { voiceover: string }[]; language: string }) {
     this.stitches++;
+    this.stitched.push(input);
     if (this.storageDir) {
       const file = join(this.storageDir, input.outputKey);
       await mkdir(dirname(file), { recursive: true });
@@ -67,6 +69,7 @@ beforeEach(async () => {
   );
   ai.clips = [];
   ai.stitches = 0;
+  ai.stitched = [];
   ai.fail = null;
   ai.delayMs = 0;
 });
@@ -153,6 +156,9 @@ describe('running a render', () => {
     expect(await job(id)).toMatchObject({ status: 'COMPLETED', outputKey: `renders/${id}/video.mp4` });
     expect(ai.clips).toHaveLength(2);
     expect(ai.stitches).toBe(1);
+    // The words to be spoken go to the stitch step, where they are turned into speech.
+    expect(ai.stitched[0]).toMatchObject({ language: 'en', clips: [{ voiceover: 'hello' }, { voiceover: 'hello' }] });
+    expect(ai.clips.every((c) => !('voiceover' in c))).toBe(true);
     expect(await advanceRender(db, ai, id)).toBeNull();
     expect(ai.stitches).toBe(1);
   });
@@ -287,6 +293,8 @@ describe('video API', () => {
     const edit = { style: first.style, scenes: first.scenes.map(({ seconds, ...rest }: { seconds: number }) => rest) };
     expect((await call('PUT', `${at}/script`, edit, auth)).status).toBe(200);
     expect((await call('PUT', `${at}/script`, { ...edit, scenes: edit.scenes.slice(0, 2) }, auth)).status).toBe(400);
+    const wordy = { ...edit, scenes: edit.scenes.map((x: object, i: number) => (i ? x : { ...x, voiceover: 'word '.repeat(11) })) };
+    expect((await call('PUT', `${at}/script`, wordy, auth)).body.message).toContain('Scene 1: the voiceover is too long');
     await call('POST', `${at}/script/approve`, {}, auth);
 
     const render = await call('POST', `${at}/renders`, { resolution: '720p' }, auth);

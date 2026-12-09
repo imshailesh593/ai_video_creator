@@ -31,7 +31,6 @@ export interface ClipInput {
   model: VideoModelName;
   style: string;
   visual: string;
-  voiceover: string;
   language: string;
   seconds: number;
   resolution: string;
@@ -41,7 +40,8 @@ export interface ClipInput {
 }
 
 export interface StitchInput {
-  clips: { key: string; overlayText: string }[];
+  clips: { key: string; overlayText: string; voiceover: string }[];
+  language: string;
   resolution: string;
   aspectRatio: string;
   outputKey: string;
@@ -95,7 +95,6 @@ export class HttpAiClient implements AiClient {
       model: input.model,
       style: input.style,
       visual: input.visual,
-      voiceover: input.voiceover,
       language: input.language,
       seconds: input.seconds,
       resolution: input.resolution,
@@ -108,7 +107,8 @@ export class HttpAiClient implements AiClient {
 
   async stitch(input: StitchInput) {
     await this.post('/v1/stitch', {
-      clips: input.clips.map((c) => ({ key: c.key, overlay_text: c.overlayText })),
+      language: input.language,
+      clips: input.clips.map((c) => ({ key: c.key, overlay_text: c.overlayText, voiceover: c.voiceover })),
       resolution: input.resolution,
       aspect_ratio: input.aspectRatio,
       output_key: input.outputKey,

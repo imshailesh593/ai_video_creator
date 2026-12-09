@@ -6,6 +6,10 @@ import subprocess
 from pathlib import Path
 
 FADE = 0.25  # dip through black between scenes; keeps the total length exact
+VOICE_DELAY = 0.3  # the voice starts just after the scene does
+VOICE_TAIL = 0.3  # and ends before the next fade
+BACKGROUND = 0.3  # the model's own sound sits under the voice
+MAX_SPEEDUP = 1.3  # a voiceover that is too long is sped up this much, then cut
 _SHORT_SIDE = {"360p": 360, "720p": 720, "1080p": 1080}
 
 
@@ -71,8 +75,25 @@ def overlay_file(texts: list[str], durations: list[float], width: int, height: i
     return "\n".join(lines) + "\n"
 
 
-def stitch(clips: list[Path], texts: list[str], resolution: str, aspect_ratio: str, font: str, output: Path) -> float:
+def _voice_chain(source: str, spoken: float, scene: float) -> str:
+    """Fits a spoken line inside its scene: starts shortly after the cut, ends before the fade."""
+    room = max(scene - VOICE_DELAY - VOICE_TAIL, 0.5)
+    speed = min(max(spoken / room, 1.0), MAX_SPEEDUP)
+    delay_ms = round(VOICE_DELAY * 1000)
+    return (
+        f"{source}aresample=48000,aformat=channel_layouts=stereo,atempo={speed:.4f},"
+        f"adelay={delay_ms}|{delay_ms},atrim=0:{scene - VOICE_TAIL:.3f},"
+        f"afade=t=out:st={max(scene - VOICE_TAIL - 0.15, 0):.3f}:d=0.15,apad,atrim=0:{scene:.3f}"
+    )
+
+
+def stitch(
+    clips: list[Path], texts: list[str], resolution: str, aspect_ratio: str, font: str, output: Path,
+    voices: list[Path | None] | None = None,
+) -> float:
+    """voices[i] is a recording of scene i's voiceover, or None for a scene with no voice."""
     width, height = dimensions(resolution, aspect_ratio)
+    voices = voices or [None] * len(clips)
     durations, has_audio = [], []
     for clip in clips:
         info = probe(clip)
@@ -81,8 +102,13 @@ def stitch(clips: list[Path], texts: list[str], resolution: str, aspect_ratio: s
         has_audio.append(any(s["codec_type"] == "audio" for s in info["streams"]))
 
     inputs, filters, pads = [], [], ""
-    for index, clip in enumerate(clips):
+    for clip in clips:
         inputs += ["-i", str(clip.resolve())]
+    voice_input = {}  # scene index -> ffmpeg input number
+    for index, voice in enumerate(voices):
+        if voice:
+            voice_input[index] = len(inputs) // 2
+            inputs += ["-i", str(voice.resolve())]
     for index, (duration, audio) in enumerate(zip(durations, has_audio)):
         out_at = max(duration - FADE, 0)
         filters.append(
@@ -92,9 +118,15 @@ def stitch(clips: list[Path], texts: list[str], resolution: str, aspect_ratio: s
         )
         source = f"[{index}:a]" if audio else f"anullsrc=r=48000:cl=stereo:d={duration:.3f},"
         filters.append(
-            f"{source}aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:{duration:.3f},"
-            f"afade=t=in:d={FADE},afade=t=out:st={out_at:.3f}:d={FADE}[a{index}]"
+            f"{source}aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:{duration:.3f}"
+            + (f",volume={BACKGROUND}[bg{index}]" if index in voice_input else f"[bg{index}]")
         )
+        if index in voice_input:
+            spoken = float(probe(voices[index])["format"]["duration"])
+            filters.append(_voice_chain(f"[{voice_input[index]}:a]", spoken, duration) + f"[vo{index}]")
+            filters.append(f"[bg{index}][vo{index}]amix=inputs=2:duration=first:normalize=0[mix{index}]")
+        mixed = f"[mix{index}]" if index in voice_input else f"[bg{index}]"
+        filters.append(f"{mixed}afade=t=in:d={FADE},afade=t=out:st={out_at:.3f}:d={FADE}[a{index}]")
         pads += f"[v{index}][a{index}]"
 
     # The subtitle file is referenced by a bare name (ffmpeg runs in its folder),
@@ -106,7 +138,7 @@ def stitch(clips: list[Path], texts: list[str], resolution: str, aspect_ratio: s
     # leaves Devanagari conjuncts broken apart.
     filters.append("[joined]ass=overlay.ass:shaping=complex[vout]")
     # loudnorm produces invalid samples on pure silence and the encode fails.
-    loud = any(has and audible(clip) for clip, has in zip(clips, has_audio))
+    loud = bool(voice_input) or any(has and audible(clip) for clip, has in zip(clips, has_audio))
     normalise = "loudnorm=I=-16:TP=-1.5:LRA=11," if loud else ""
     filters.append(f"[sound]{normalise}aresample=48000[aout]")
 

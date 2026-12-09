@@ -35,6 +35,10 @@ export function sceneLengths(totalSeconds: number, maxClip = MODEL_MAX_SECONDS.O
   return Array.from({ length: count }, (_, i) => (i < totalSeconds % count ? each + 1 : each));
 }
 
+/** Speech needs about 0.8 s a word. Beyond this the voice would be cut off at the end of its scene. */
+export const maxVoiceoverWords = (seconds: number) => Math.floor(seconds * 1.5);
+export const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
 export const pipelineConfig = (db: Db) => db.pipelineConfig.upsert({ where: { id: 1 }, create: {}, update: {} });
 
 export function creditRate(
@@ -179,7 +183,6 @@ export async function advanceRender(db: Db, ai: AiClient, jobId: string): Promis
         model: modelName(job.script.videoModel),
         style: (job.script.scenes as unknown as ScriptContent).style,
         visual: clip.visual,
-        voiceover: clip.voiceover,
         language: project.language,
         seconds: clip.seconds,
         resolution,
@@ -192,7 +195,8 @@ export async function advanceRender(db: Db, ai: AiClient, jobId: string): Promis
       await db.renderJob.updateMany({ where: { id: jobId, status: { in: ACTIVE } }, data: { status: 'STITCHING' } });
       const outputKey = `renders/${job.id}/video.mp4`;
       await ai.stitch({
-        clips: job.clips.map((c) => ({ key: c.r2Key!, overlayText: c.overlayText })),
+        clips: job.clips.map((c) => ({ key: c.r2Key!, overlayText: c.overlayText, voiceover: c.voiceover })),
+        language: project.language,
         resolution,
         aspectRatio: project.aspectRatio,
         outputKey,

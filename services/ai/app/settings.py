@@ -25,6 +25,7 @@ class Settings:
     r2_secret_access_key: str
     r2_bucket: str
     overlay_font: str
+    tts_voices: dict[str, str]
 
 
 def load_settings() -> Settings:
@@ -42,6 +43,12 @@ def load_settings() -> Settings:
         r2_access_key_id=_env("R2_ACCESS_KEY_ID"),
         r2_secret_access_key=_env("R2_SECRET_ACCESS_KEY"),
         r2_bucket=_env("R2_BUCKET"),
+        tts_voices={
+            # Google Cloud voice names; check them against the voice list for the project.
+            "en": _env("TTS_VOICE_EN", "en-IN-Neural2-A"),
+            "hi": _env("TTS_VOICE_HI", "hi-IN-Neural2-A"),
+            "mr": _env("TTS_VOICE_MR", "mr-IN-Wavenet-A"),
+        },
         overlay_font=_env("OVERLAY_FONT", "Nirmala UI" if os.name == "nt" else "Noto Sans Devanagari"),
     )
     if len(settings.token) < 32:

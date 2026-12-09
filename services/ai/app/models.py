@@ -43,7 +43,6 @@ class ClipRequest(BaseModel):
     model: VideoModel = "omni"
     style: str = Field(max_length=1000)
     visual: str = Field(max_length=1500)
-    voiceover: str = Field(default="", max_length=600)
     language: Language
     seconds: int = Field(ge=3, le=15)
     resolution: Resolution
@@ -62,9 +61,11 @@ class ClipRequest(BaseModel):
 class StitchClip(BaseModel):
     key: str
     overlay_text: str = Field(default="", max_length=200)
+    voiceover: str = Field(default="", max_length=600)
 
 
 class StitchRequest(BaseModel):
+    language: Language = "en"
     clips: list[StitchClip] = Field(min_length=1, max_length=6)
     resolution: Resolution
     aspect_ratio: AspectRatio

@@ -53,7 +53,7 @@ Read against what is built. Items marked **decide** need the client or you befor
 | No 360p preview; script check, then 720p directly | **Done.** Approve the script, then make 720p (or 1080p if the plan allows) | None |
 | Two video models: Veo 3.1 Lite (8 s clips) and Gemini Omni 1.2 Flash (15 s clips), chosen by admin routing | **Built, not run with a real key.** Admin > Video settings picks the model for new scripts; each script keeps its model | Run `python -m app.check_gemini`; check the Veo model name and the 4/6/8 s lengths against Google's docs |
 | Videos of 15-30 s (20 s default), up to 60 s | **Done for 15 / 20 / 25 / 30 s**, 20 s the default. Existing 45 and 60 s projects still work, but new ones cannot pick them | Confirm with the client whether "up to 60 s" is wanted as a customer option |
-| Google Cloud TTS voiceover (24-word default) | Voice comes from the video model | Add TTS and mix the audio |
+| Google Cloud TTS voiceover (24-word default) | **Built, not run with a real account.** The video models are told to stay silent; the voice is made in the stitch step and mixed over their sound | Enable the Text-to-Speech API, give the service account access, run `python -m app.check_gemini` and listen to the Marathi voice |
 | Marathi overlays in Noto Sans Devanagari or Mukta; 9:16 end-card | FFmpeg text overlay, font and Devanagari shaping unchecked | Check shaping first; add end-card |
 | 30-day auto-delete of raw clips; daily encrypted backups to private R2 | Neither | Build both |
 | Stitching on Cloud Run Jobs | Stitching inside the AI service | Deployment work |
@@ -104,7 +104,9 @@ Read against what is built. Items marked **decide** need the client or you befor
 
 - **Gemini has not been called yet.** The integration follows the documentation and SDK 3.8. With a key, run `python -m app.check_gemini` in `services/ai` first.
 - **Gemini quota.** Tier 1 is 40 generations per day. A 30 s video uses 2, so about 20 finished videos per day, if none are retried or redone. Tier 2 (200) gives about 100; 500 per month needs about 17.
-- **Marathi voiceover** quality from the video model is untested. External text-to-speech is the fallback.
+- **Text-to-speech voices.** Voice names (`en-IN-Neural2-A`, `hi-IN-Neural2-A`, `mr-IN-Wavenet-A`) are from memory; change them with `TTS_VOICE_EN`, `TTS_VOICE_HI`, `TTS_VOICE_MR` after listening. The service signs in with Google's default credentials (the Cloud Run service account), not a key in `.env`.
+- **Voiceover length.** The script writer aims for about 1.2 words per second (24 words in 20 s). A scene's voice starts 0.3 s in and must end before the fade; a longer one is sped up to 1.3 times, then cut. The customer's edits are refused above 1.5 words per second. A script written by the model is not checked, so it can run over.
+- **Marathi voiceover** is now text-to-speech, so quality depends on the chosen Google voice, not the video model.
 - **1080p** is upscaled by Google, per their documentation.
 - **Cashfree has not been called yet.** Test these first with sandbox keys, as the documentation does not settle them:
   charging the full first month as the authorisation amount; payment amounts being in rupees; the payment id of automatic renewals (used for refunds); webhook payload shapes and signature.

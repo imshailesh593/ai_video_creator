@@ -1,5 +1,6 @@
 fastapi>=0.165,<1
 uvicorn[standard]>=0.35
 google-genai>=3.8,<4
+google-cloud-texttospeech>=2.20,<3
 boto3>=1.40
 pydantic>=2.11

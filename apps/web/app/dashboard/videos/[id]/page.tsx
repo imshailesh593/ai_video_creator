@@ -121,7 +121,7 @@ export default function VideoPage() {
               <legend className="text-sm font-semibold">Scene {i + 1} · {scene.seconds}s</legend>
               <label className="block"><span className="label">What we see</span>
                 <textarea className="field" name={`visual${i}`} rows={2} defaultValue={scene.visual} required /></label>
-              <label className="block"><span className="label">Voiceover</span>
+              <label className="block"><span className="label">Voiceover (up to {Math.floor(scene.seconds * 1.5)} words)</span>
                 <textarea className="field" name={`voiceover${i}`} rows={2} defaultValue={scene.voiceover} /></label>
               <label className="block"><span className="label">Text on screen</span>
                 <input className="field" name={`overlay${i}`} defaultValue={scene.overlayText} maxLength={80} /></label>

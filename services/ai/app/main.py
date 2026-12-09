@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Header, HTTPException
 
 from .models import ClipRequest, Script, ScriptRequest, StitchRequest
-from .providers import Blocked, FakeProvider, GeminiProvider, QuotaExceeded, Rejected
+from .providers import Blocked, FakeProvider, FakeTts, GeminiProvider, GoogleTts, QuotaExceeded, Rejected
 from .settings import load_settings
 from .stitch import stitch
 from .storage import check_key, create_storage
@@ -25,6 +25,8 @@ def create_app() -> FastAPI:
         if settings.provider == "gemini"
         else FakeProvider()
     )
+
+    speech = GoogleTts(settings.tts_voices) if settings.provider == "gemini" else FakeTts()
 
     def authorised(authorization: str = Header(default="")) -> None:
         if not hmac.compare_digest(authorization.encode(), f"Bearer {settings.token}".encode()):
@@ -84,10 +86,19 @@ def create_app() -> FastAPI:
                     path = Path(folder) / f"in{index}.mp4"
                     storage.get_file(clip.key, path)
                     local.append(path)
+                voices = []
+                for index, clip in enumerate(request.clips):
+                    text = " ".join(clip.voiceover.split())
+                    if text:
+                        voice = Path(folder) / f"voice{index}.wav"
+                        speech.speak(text, request.language, voice)
+                        voices.append(voice)
+                    else:
+                        voices.append(None)
                 output = Path(folder) / "final.mp4"
                 seconds = stitch(
                     local, [c.overlay_text for c in request.clips], request.resolution,
-                    request.aspect_ratio, settings.overlay_font, output,
+                    request.aspect_ratio, settings.overlay_font, output, voices,
                 )
                 storage.put_file(request.output_key, output, "video/mp4")
                 return {"key": request.output_key, "seconds": seconds, "bytes": output.stat().st_size}

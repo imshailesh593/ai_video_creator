@@ -2,7 +2,8 @@
 
     GEMINI_API_KEY=... python -m app.check_gemini
 
-Writes a script and a 3-second 720p clip of the same scene from each video model
+Writes a script, a spoken Marathi line (Cloud Text-to-Speech, needs Google credentials)
+and a 3-second 720p clip of the same scene from each video model
 (Gemini Omni and Veo) into ./gemini-check/, so they can be compared by eye.
 """
 
@@ -36,11 +37,17 @@ def main() -> None:
     scene = script.scenes[0]
     for model in ("omni", "veo"):
         request = ClipRequest(
-            model=model, style=script.style, visual=scene.visual, voiceover=scene.voiceover, language="mr",
+            model=model, style=script.style, visual=scene.visual, language="mr",
             seconds=3, resolution="720p", aspect_ratio="9:16", output_key="unused",
         )
         ref = provider.clip(request, [], out / f"{model}.mp4")
         print(f"{model} ok, reference {ref}")
+
+    from .providers import GoogleTts
+
+    voices = {"mr": os.environ.get("TTS_VOICE_MR", "mr-IN-Wavenet-A")}
+    GoogleTts(voices).speak(scene.voiceover, "mr", out / "voice.wav")
+    print("text-to-speech ok")
 
 
 if __name__ == "__main__":
