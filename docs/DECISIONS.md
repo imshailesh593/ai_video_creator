@@ -49,7 +49,7 @@ Read against what is built. Items marked **decide** need the client or you befor
 
 | Revised SOW says | Built today | Work |
 | --- | --- | --- |
-| **No Cloud SQL, Supabase or Neon; Firestore / Datastore instead** | Postgres with Prisma, row locks, partial unique indexes | **decide.** The whole data layer must be rewritten, and every money rule re-proved |
+| No Cloud SQL, Supabase or Neon; Firestore / Datastore instead | Postgres with Prisma, row locks, partial unique indexes | **Decided: keep the existing Postgres.** A Firestore version exists on branch `firestore-migration` (not merged). Hosting for Postgres still to be chosen, because the SOW rules out Cloud SQL, Supabase and Neon |
 | No 360p preview; script check, then 720p directly | 360p draft, approve, then 720p or 1080p | Change the render flow, credit rates and screens |
 | Two video models: Veo 3.1 Lite (8 s clips) and Gemini Omni 1.2 Flash (15 s clips), chosen by admin routing | Gemini Omni only | Add Veo to the AI service, a model setting per video, and an admin routing control |
 | Videos of 15-30 s (20 s default), up to 60 s | 30-60 s | Change limits and defaults |
