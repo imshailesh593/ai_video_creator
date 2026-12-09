@@ -17,6 +17,7 @@ const registerBody = z.object({
 const loginBody = z.object({ email, password: z.string().max(128), totp: z.string().max(6).optional() });
 const forgotBody = z.object({ email });
 const resetBody = z.object({ token: z.string().max(200), password: z.string().min(10).max(128) });
+const verifyBody = z.object({ token: z.string().max(200) });
 const refreshBody = z.object({ refreshToken: z.string().max(200).optional() });
 const codeBody = z.object({ code: z.string().length(6) });
 
@@ -62,6 +63,19 @@ export class AuthController {
   @HttpCode(204)
   reset(@Body(new Zod(resetBody)) body: z.infer<typeof resetBody>) {
     return this.auth.resetPassword(body.token, body.password);
+  }
+
+  @Post('verify-email')
+  @HttpCode(204)
+  verify(@Body(new Zod(verifyBody)) body: z.infer<typeof verifyBody>) {
+    return this.auth.verifyEmail(body.token);
+  }
+
+  @Post('resend-verification')
+  @HttpCode(204)
+  @UseGuards(AuthGuard)
+  resend(@CurrentUser() user: Principal) {
+    return this.auth.sendVerification(user.id);
   }
 
   @Post('refresh')

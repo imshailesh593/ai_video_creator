@@ -1,3 +1,5 @@
+import { createTransport, type Transporter } from 'nodemailer';
+
 export interface Message {
   to: string;
   subject: string;
@@ -5,37 +7,38 @@ export interface Message {
 }
 
 export interface EmailSender {
-  readonly mode: 'off' | 'console' | 'brevo';
+  readonly mode: 'off' | 'console' | 'smtp';
   send(message: Message): Promise<void>;
 }
 
-export class BrevoSender implements EmailSender {
-  readonly mode = 'brevo' as const;
+/** The client's own webmail account (SMTP), so there is no per-email cost. */
+export class SmtpSender implements EmailSender {
+  readonly mode = 'smtp' as const;
+  private readonly transport: Transporter;
 
   constructor(
-    private readonly apiKey: string,
+    host: string,
+    port: number,
+    user: string,
+    password: string,
     private readonly from: string,
     private readonly fromName: string,
   ) {
-    if (!apiKey || !from) throw new Error('BREVO_API_KEY and EMAIL_FROM are required');
+    if (!host || !user || !password) throw new Error('SMTP_HOST, SMTP_USER and SMTP_PASSWORD are required');
+    this.transport = createTransport({
+      host,
+      port,
+      secure: port === 465, // other ports start plain, then upgrade with STARTTLS
+      requireTLS: port !== 465,
+      auth: { user, pass: password },
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
+    });
   }
 
   async send({ to, subject, text }: Message) {
-    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: { 'api-key': this.apiKey, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        sender: { email: this.from, name: this.fromName },
-        to: [{ email: to }],
-        subject,
-        textContent: text,
-      }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
-      throw new Error(`Brevo refused the email (${response.status}): ${body?.code ?? ''} ${body?.message ?? ''}`);
-    }
+    await this.transport.sendMail({ from: { name: this.fromName, address: this.from }, to, subject, text });
   }
 }
 

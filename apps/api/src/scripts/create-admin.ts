@@ -13,7 +13,7 @@ if (!email || !password || password.length < 12) {
 const db = createDb();
 if (await db.user.findUnique({ where: { email } })) throw new Error(`${email} already exists`);
 await db.user.create({
-  data: { email, name: 'Administrator', role: 'ADMIN', passwordHash: await hash(password), referralCode: referralCode() },
+  data: { email, name: 'Administrator', role: 'ADMIN', passwordHash: await hash(password), emailVerifiedAt: new Date(), referralCode: referralCode() },
 });
 console.log(`Admin ${email} created`);
 await db.$disconnect();

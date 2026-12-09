@@ -12,6 +12,7 @@ export function requestPayout(db: Db, userId: string, now = new Date()): Promise
   return withUserLock(db, userId, async (tx) => {
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, include: { payoutProfile: true } });
     if (user.status !== 'ACTIVE') throw new PayoutError('Account is not active');
+    if (!user.emailVerifiedAt) throw new PayoutError('Confirm your email address first. We sent you a link.');
     if (!user.payoutProfile?.verifiedAt) throw new PayoutError('Add and verify PAN and bank details first');
 
     const open = await tx.payout.count({

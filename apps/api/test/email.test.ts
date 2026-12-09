@@ -5,7 +5,7 @@ import { issueInvoice, splitTax } from '../src/billing/invoices.js';
 import { createDb } from '../src/db.js';
 import { flushEmails, queueEmail } from '../src/email/outbox.js';
 import type { EmailSender, Message } from '../src/email/sender.js';
-import { transitionPayout } from '../src/payouts/payouts.js';
+import { requestPayout, transitionPayout } from '../src/payouts/payouts.js';
 import { failRender } from '../src/videos/pipeline.js';
 
 if (!/@(127\.0\.0\.1|localhost):/.test(process.env.DATABASE_URL ?? '')) {
@@ -56,7 +56,13 @@ async function call(path: string, body: object) {
 const email = 'owner@example.com';
 const oldPassword = 'correct-horse-battery';
 const newPassword = 'a-brand-new-password';
-const register = () => call('/auth/register', { email, name: 'Shop Owner', password: oldPassword });
+const signUp = (address = email) => call('/auth/register', { email: address, name: 'Shop Owner', password: oldPassword });
+/** Registering sends a verification email; most tests are about something else. */
+const register = async () => {
+  const response = await signUp();
+  mail.sent = [];
+  return response;
+};
 const forgot = (address = email) => call('/auth/forgot-password', { email: address });
 const reset = (token: string, password = newPassword) => call('/auth/reset-password', { token, password });
 const tokenIn = (message: Message) => /#token=([\w-]+)/.exec(message.text)![1]!;
@@ -109,6 +115,45 @@ describe('password reset', () => {
     mail.down = false;
     await forgot();
     expect(mail.sent).toHaveLength(1);
+  });
+});
+
+describe('email verification', () => {
+  const verify = (token: string) => call('/auth/verify-email', { token });
+  const user = () => db.user.findUniqueOrThrow({ where: { email } });
+
+  it('is sent at sign-up and confirms the address, also when the link is opened twice', async () => {
+    await signUp();
+    expect(mail.sent).toHaveLength(1);
+    expect((await user()).emailVerifiedAt).toBeNull();
+
+    const token = /#token=([\w-]+)/.exec(mail.sent[0]!.text)![1]!;
+    expect((await verify(token)).status).toBe(204);
+    expect((await user()).emailVerifiedAt).not.toBeNull();
+    expect((await verify(token)).status).toBe(204);
+    expect((await verify('not-a-real-token')).status).toBe(400);
+  });
+
+  it('rejects an expired link', async () => {
+    await signUp();
+    await db.emailVerification.updateMany({ data: { expiresAt: new Date(Date.now() - 1000) } });
+    expect((await verify(/#token=([\w-]+)/.exec(mail.sent[0]!.text)![1]!)).status).toBe(400);
+    expect((await user()).emailVerifiedAt).toBeNull();
+  });
+
+  it('can be sent again, but not at once', async () => {
+    const { body } = await signUp();
+    const resend = () =>
+      fetch(`${base}/auth/resend-verification`, { method: 'POST', headers: { authorization: `Bearer ${body.accessToken}` } });
+    expect((await resend()).status).toBe(429);
+    await db.emailVerification.updateMany({ data: { createdAt: new Date(Date.now() - 3 * 60_000) } });
+    expect((await resend()).status).toBe(204);
+    expect(mail.sent).toHaveLength(2);
+  });
+
+  it('is needed before a referral payout', async () => {
+    const referrer = await db.user.create({ data: { email, referralCode: randomUUID() } });
+    await expect(requestPayout(db, referrer.id)).rejects.toThrow('Confirm your email');
   });
 });
 

@@ -106,7 +106,8 @@ describe('referral payout, end to end', () => {
     });
     await syncCommission(db, payment.id);
 
-    expect((await call('POST', '/payouts', {}, asReferrer)).status).toBe(400); // no payout details
+    expect((await call('POST', '/payouts', {}, asReferrer)).status).toBe(400); // email and payout details missing
+    await db.user.update({ where: { email: 'referrer@example.com' }, data: { emailVerifiedAt: new Date() } });
     const profile = { legalName: 'A Referrer', pan: 'abcde1234f', upiId: 'referrer@upi' };
     expect((await call('PUT', '/referrals/payout-profile', profile, asReferrer)).status).toBe(200);
     const me = (await call('GET', '/me', undefined, asReferrer)).body;

@@ -14,6 +14,15 @@ ${link(`/reset-password#token=${token}`)}
 If you did not ask for this, ignore this email. Your password has not changed.`,
 });
 
+export const verifyEmail = (token: string, hours: number) => ({
+  subject: 'Confirm your email address',
+  text: `Open this link to confirm your email address. It works for ${hours} hours.
+
+${link(`/verify-email#token=${token}`)}
+
+If you did not create an account, ignore this email.`,
+});
+
 export const passwordChanged = () => ({
   subject: 'Your password was changed',
   text: `Your password was just changed and every device was signed out.

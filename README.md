@@ -51,10 +51,11 @@ Schedule `POST /internal/tasks/billing-sync` hourly with the `x-task-secret` hea
 
 ## Email
 
-In development, `EMAIL=console` (the default) prints each email, reset links included, in the API log.
+In development, `EMAIL=console` (the default) prints each email, links included, in the API log.
 
-For real delivery set `EMAIL=brevo`, `BREVO_API_KEY` and `EMAIL_FROM` (a sender verified in Brevo) in `apps/api/.env`.
-Set `WEB_URL` to the public web address, because links in emails use it. `EMAIL=off` turns email and password reset off.
+For real delivery use the client's webmail: set `EMAIL=smtp`, `SMTP_HOST`, `SMTP_PORT` (587 or 465), `SMTP_USER`
+and `SMTP_PASSWORD` in `apps/api/.env`. Set `WEB_URL` to the public web address, because links in emails use it.
+`EMAIL=off` turns email, password reset and email confirmation off.
 
 In production, schedule `POST /internal/tasks/email-sync` (header `x-task-secret`) every minute.
 

@@ -1,8 +1,33 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
+import { useLoad } from '@/lib/use-load';
+
+/** Shown until the address is confirmed; a referral payout needs it. */
+function VerifyBanner() {
+  const me = useLoad<{ emailVerified: boolean; email: string }>('/me');
+  const [note, setNote] = useState('');
+  if (!me.data || me.data.emailVerified) return null;
+
+  async function resend() {
+    try {
+      await api.request('POST', '/auth/resend-verification', {});
+      setNote('Sent. Check your inbox and spam folder.');
+    } catch (e) {
+      setNote((e as Error).message);
+    }
+  }
+
+  return (
+    <div className="mb-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+      Confirm your email address ({me.data.email}). We sent you a link.{' '}
+      <button className="underline" onClick={resend}>Send it again</button>
+      {note && <span className="ml-2">{note}</span>}
+    </div>
+  );
+}
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -17,6 +42,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           Sign out
         </button>
       </nav>
+      <VerifyBanner />
       {children}
     </div>
   );

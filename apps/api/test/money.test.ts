@@ -26,7 +26,7 @@ beforeEach(async () => {
 });
 afterAll(() => db.$disconnect());
 
-const makeUser = (data: object = {}) => db.user.create({ data: { referralCode: randomUUID(), ...data } });
+const makeUser = (data: object = {}) => db.user.create({ data: { referralCode: randomUUID(), emailVerifiedAt: new Date(), ...data } });
 
 async function setup() {
   const referrer = await makeUser();

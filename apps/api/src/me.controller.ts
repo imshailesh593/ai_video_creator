@@ -31,7 +31,10 @@ export class MeController {
   @Get('me')
   async me(@CurrentUser() { id }: Principal) {
     const user = await this.db.user.findUniqueOrThrow({ where: { id }, include: { wallet: true } });
-    return { id, name: user.name, email: user.email, role: user.role, credits: user.wallet?.balance ?? 0 };
+    return {
+      id, name: user.name, email: user.email, role: user.role, credits: user.wallet?.balance ?? 0,
+      emailVerified: user.emailVerifiedAt !== null,
+    };
   }
 
   @Get('me/credits')

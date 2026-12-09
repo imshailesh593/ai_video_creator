@@ -28,6 +28,7 @@ model User {
   phone        String?    @unique
   name         String?
   passwordHash String?
+  emailVerifiedAt DateTime? // needed before a referral payout
   role         Role       @default(CUSTOMER)
   status       UserStatus @default(ACTIVE)
   // Admin accounts must enrol TOTP before any admin endpoint is usable.
@@ -60,6 +61,7 @@ model User {
   payouts           Payout[]
   billingProfile    BillingProfile?
   passwordResets    PasswordReset[]
+  emailVerifications EmailVerification[]
   emails            Email[]
 
   @@index([referredById])
@@ -87,6 +89,19 @@ model PasswordReset {
   tokenHash String    @id
   userId    String    @db.Uuid
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// The link in the verification email. Only the hash of the token is kept.
+model EmailVerification {
+  tokenHash String    @id
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String // the address the link proves; a changed address makes it useless
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())

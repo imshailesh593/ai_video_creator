@@ -65,7 +65,7 @@ beforeEach(async () => {
   bank.transfers.clear();
 });
 
-const makeUser = (data: object = {}) => db.user.create({ data: { referralCode: randomUUID(), ...data } });
+const makeUser = (data: object = {}) => db.user.create({ data: { referralCode: randomUUID(), emailVerifiedAt: new Date(), ...data } });
 
 /** A referrer with ₹200 earned and an approved payout, ready to send. */
 async function approved(upi = 'referrer@upi') {

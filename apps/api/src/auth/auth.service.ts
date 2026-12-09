@@ -1,5 +1,5 @@
 import {
-  BadRequestException, ConflictException, Inject, Injectable, ServiceUnavailableException, UnauthorizedException,
+  BadRequestException, ConflictException, HttpException, Inject, Injectable, ServiceUnavailableException, UnauthorizedException,
 } from '@nestjs/common';
 import { hash, verify } from 'argon2';
 import { SignJWT, jwtVerify } from 'jose';
@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { config } from '../config.js';
 import type { Db } from '../db.js';
 import { Prisma, type User } from '../generated/prisma/client.js';
-import { passwordChanged, passwordReset } from '../email/messages.js';
+import { passwordChanged, passwordReset, verifyEmail } from '../email/messages.js';
 import { queueEmail } from '../email/outbox.js';
 import type { EmailSender } from '../email/sender.js';
 import { DB, EMAIL } from '../http/tokens.js';
@@ -20,6 +20,7 @@ const ADMIN_REFRESH_MS = 12 * 3_600_000;
 const MAX_FAILURES = 5;
 const LOCK_MS = 15 * 60_000;
 const RESET_MINUTES = 30;
+const VERIFY_HOURS = 48;
 /** Stops someone from filling another person's inbox. */
 const RESET_COOLDOWN_MS = 2 * 60_000;
 
@@ -55,6 +56,7 @@ export class AuthService {
           referredById: referrer?.id,
         },
       });
+      await this.sendVerification(user.id).catch((error) => console.error('verification email not sent', error));
       return this.issue(user, false);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -111,6 +113,49 @@ export class AuthService {
   async logout(refreshToken: string): Promise<void> {
     const session = await this.db.session.findUnique({ where: { tokenHash: sha256(refreshToken) } });
     if (session) await this.revokeFamily(session.familyId);
+  }
+
+  /** Emails the link that proves the address is theirs. */
+  async sendVerification(userId: string): Promise<void> {
+    const user = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
+    if (!user.email || user.emailVerifiedAt) return;
+    if (this.email.mode === 'off') throw new ServiceUnavailableException('Email is not available yet');
+    const recent = await this.db.emailVerification.findFirst({
+      where: { userId, createdAt: { gt: new Date(Date.now() - RESET_COOLDOWN_MS) } },
+    });
+    if (recent) throw new HttpException('We sent a link a moment ago. Wait two minutes before asking again.', 429);
+
+    const token = randomToken();
+    const tokenHash = sha256(token);
+    await this.db.emailVerification.create({
+      data: { tokenHash, userId, email: user.email, expiresAt: new Date(Date.now() + VERIFY_HOURS * 3_600_000) },
+    });
+    try {
+      await this.email.send({ to: user.email, ...verifyEmail(token, VERIFY_HOURS) });
+    } catch (error) {
+      await this.db.emailVerification.delete({ where: { tokenHash } });
+      throw error;
+    }
+  }
+
+  /** Opening the link twice is fine. The link works from any device, signed in or not. */
+  async verifyEmail(token: string): Promise<void> {
+    const invalid = new BadRequestException('This link has expired. Sign in and ask for a new one.');
+    const tokenHash = sha256(token);
+    const find = () => this.db.emailVerification.findUnique({ where: { tokenHash }, include: { user: true } });
+
+    const row = await find();
+    if (!row || row.user.email !== row.email) throw invalid;
+    const claimed = await this.db.emailVerification.updateMany({
+      where: { tokenHash, usedAt: null, expiresAt: { gt: new Date() } },
+      data: { usedAt: new Date() },
+    });
+    if (claimed.count) {
+      await this.db.user.update({ where: { id: row.userId }, data: { emailVerifiedAt: new Date() } });
+      return;
+    }
+    if (row.usedAt && (await find())?.user.emailVerifiedAt) return;
+    throw invalid;
   }
 
   /**

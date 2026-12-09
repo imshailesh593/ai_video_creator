@@ -13,7 +13,7 @@ import { CashfreeGateway, FakeGateway, type PaymentGateway } from './billing/gat
 import { AuthController } from './auth/auth.controller.js';
 import { AuthService } from './auth/auth.service.js';
 import { config } from './config.js';
-import { BrevoSender, ConsoleSender, OffSender, type EmailSender } from './email/sender.js';
+import { ConsoleSender, OffSender, SmtpSender, type EmailSender } from './email/sender.js';
 import { createDb, type Db } from './db.js';
 import { ErrorFilter } from './http/errors.js';
 import { AdminGuard, AuthGuard } from './http/guards.js';
@@ -76,7 +76,8 @@ function createEmailSender(): EmailSender {
   const env = config();
   if (env.EMAIL === 'console') return new ConsoleSender();
   if (env.EMAIL === 'off') return new OffSender();
-  return new BrevoSender(env.BREVO_API_KEY, env.EMAIL_FROM, env.EMAIL_FROM_NAME);
+  const user = env.SMTP_USER;
+  return new SmtpSender(env.SMTP_HOST, env.SMTP_PORT, user, env.SMTP_PASSWORD, env.EMAIL_FROM || user, env.EMAIL_FROM_NAME);
 }
 
 /** Tests swap out the outside world. */

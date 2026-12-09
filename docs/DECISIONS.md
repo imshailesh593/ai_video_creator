@@ -36,11 +36,35 @@
 
 ## Email as built
 
-- Sent through Brevo (the SOW allows Brevo or SES). **Not yet called with a real account.**
+- Sent through the client's webmail over SMTP, as the revised SOW says (INR 0 extra). **Not yet tried with a real mailbox.** Webmail usually has a daily sending limit; ask the host for it.
 - Password reset links work once, for 30 minutes, and sign every device out. A new one can be asked for after 2 minutes.
 - Admin accounts cannot reset by email, so a stolen mailbox cannot open the admin panel. Create a new admin instead.
+- A new account is sent a confirmation link (48 hours). Unconfirmed users can pay and make videos, but cannot request a referral payout.
 - Customers are emailed about payments and refunds, videos ready or failed, payout results and password changes.
 - These are saved with the event and sent by a job, retried 5 times and dropped after two days. A repeat is possible if the process dies mid-send.
+
+## Revised SOW (received 9 December 2026): what changes
+
+Read against what is built. Items marked **decide** need the client or you before work starts.
+
+| Revised SOW says | Built today | Work |
+| --- | --- | --- |
+| **No Cloud SQL, Supabase or Neon; Firestore / Datastore instead** | Postgres with Prisma, row locks, partial unique indexes | **decide.** The whole data layer must be rewritten, and every money rule re-proved |
+| No 360p preview; script check, then 720p directly | 360p draft, approve, then 720p or 1080p | Change the render flow, credit rates and screens |
+| Two video models: Veo 3.1 Lite (8 s clips) and Gemini Omni 1.2 Flash (15 s clips), chosen by admin routing | Gemini Omni only | Add Veo to the AI service, a model setting per video, and an admin routing control |
+| Videos of 15-30 s (20 s default), up to 60 s | 30-60 s | Change limits and defaults |
+| Google Cloud TTS voiceover (24-word default) | Voice comes from the video model | Add TTS and mix the audio |
+| Marathi overlays in Noto Sans Devanagari or Mukta; 9:16 end-card | FFmpeg text overlay, font and Devanagari shaping unchecked | Check shaping first; add end-card |
+| 30-day auto-delete of raw clips; daily encrypted backups to private R2 | Neither | Build both |
+| Stitching on Cloud Run Jobs | Stitching inside the AI service | Deployment work |
+| Client webmail, not a paid email API | Done (SMTP) | None |
+| Zero OTP, email and password only | Same | None, and mobile OTP is dropped from the list |
+| Admin: feature flags, site settings, MRR and accounting, system health, hardware-key 2FA | Users, plans, credits, payments, payouts, pipeline settings, audit log | Add what is missing |
+| Native Kotlin Android app; FCM push alerts | Not built | Separate project; needs Android Studio |
+| **"Multi-tier" affiliate referrals** | One level, as you chose | **decide.** Still needs a written change, or the SOW needs correcting |
+| Double-entry credit ledger | Append-only signed ledger | Confirm that is enough |
+| Next.js 15 | Next.js 16 | Needs a written change |
+| Source code handed to the client's GitHub | One local repository | Needs a repository |
 
 ## Needs confirmation
 
@@ -60,7 +84,7 @@
 - Whether unused credits should expire each month.
 - Cashfree sandbox keys, with Subscriptions enabled on the account.
 - Registered business name, address and GSTIN for invoices.
-- A Brevo account, API key, and a sender address on the client's domain with its DNS records.
+- Webmail SMTP details (host, port, mailbox and password) and its daily sending limit.
 - Commission rate, hold period, minimum withdrawal.
 
 ## Video pipeline as built
@@ -88,9 +112,9 @@
 ## Not built yet
 
 - Payouts to bank accounts (UPI only), and TDS certificates / quarterly return export
-- Mobile OTP, email address verification, push alerts, 2FA recovery codes
+- Push alerts (Firebase), 2FA recovery codes, hardware-key 2FA
 - Changing plan in one step, and attaching invoice PDFs to emails
-- Android app (Flutter is not installed on the development machine)
+- Android app (native Kotlin per the revised SOW; Android Studio is not installed on the development machine)
 - Google Cloud deployment, backups, Cloudflare WAF; check client IP forwarding for rate limits behind the proxies
 - Cloud Tasks and R2 code is written but has not run against real accounts
 - Cleanup rules for old videos and unused uploads in storage
