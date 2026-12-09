@@ -10,7 +10,7 @@ import { applyCreditsTx } from '../credits/credits.js';
 import { withUserLock, type Db } from '../db.js';
 import type { Brief, ScriptContent, AiClient } from './ai-client.js';
 import { AiError } from './ai-client.js';
-import type { JobStatus, Resolution } from '../generated/prisma/client.js';
+import type { JobStatus, Resolution, VideoModel } from '../generated/prisma/client.js';
 
 export class VideoError extends Error {}
 
@@ -24,9 +24,13 @@ const MAX_ATTEMPTS = 3;
 const LEASE_MS = 30 * 60_000;
 const QUOTA_WAIT_SECONDS = 600;
 
-/** The video model makes at most 15 seconds per call. */
-export function sceneLengths(totalSeconds: number): number[] {
-  const count = Math.ceil(totalSeconds / 15);
+/** The longest clip each video model makes in one call. */
+export const MODEL_MAX_SECONDS: Record<VideoModel, number> = { VEO: 8, OMNI: 15 };
+export const modelName = (model: VideoModel) => model.toLowerCase() as 'veo' | 'omni';
+
+/** Splits a video into scenes, each short enough for one model call. */
+export function sceneLengths(totalSeconds: number, maxClip = MODEL_MAX_SECONDS.OMNI): number[] {
+  const count = Math.ceil(totalSeconds / maxClip);
   const each = Math.floor(totalSeconds / count);
   return Array.from({ length: count }, (_, i) => (i < totalSeconds % count ? each + 1 : each));
 }
@@ -172,6 +176,7 @@ export async function advanceRender(db: Db, ai: AiClient, jobId: string): Promis
       const assets = await db.asset.findMany({ where: { id: { in: project.assetIds }, userId: job.userId } });
       const outputKey = `renders/${job.id}/clip-${clip.position}.mp4`;
       const { providerRef } = await ai.clip({
+        model: modelName(job.script.videoModel),
         style: (job.script.scenes as unknown as ScriptContent).style,
         visual: clip.visual,
         voiceover: clip.voiceover,

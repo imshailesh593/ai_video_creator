@@ -51,7 +51,7 @@ Read against what is built. Items marked **decide** need the client or you befor
 | --- | --- | --- |
 | No Cloud SQL, Supabase or Neon; Firestore / Datastore instead | Postgres with Prisma, row locks, partial unique indexes | **Decided: keep the existing Postgres.** A Firestore version exists on branch `firestore-migration` (not merged). Hosting for Postgres still to be chosen, because the SOW rules out Cloud SQL, Supabase and Neon |
 | No 360p preview; script check, then 720p directly | **Done.** Approve the script, then make 720p (or 1080p if the plan allows) | None |
-| Two video models: Veo 3.1 Lite (8 s clips) and Gemini Omni 1.2 Flash (15 s clips), chosen by admin routing | Gemini Omni only | Add Veo to the AI service, a model setting per video, and an admin routing control |
+| Two video models: Veo 3.1 Lite (8 s clips) and Gemini Omni 1.2 Flash (15 s clips), chosen by admin routing | **Built, not run with a real key.** Admin > Video settings picks the model for new scripts; each script keeps its model | Run `python -m app.check_gemini`; check the Veo model name and the 4/6/8 s lengths against Google's docs |
 | Videos of 15-30 s (20 s default), up to 60 s | **Done for 15 / 20 / 25 / 30 s**, 20 s the default. Existing 45 and 60 s projects still work, but new ones cannot pick them | Confirm with the client whether "up to 60 s" is wanted as a customer option |
 | Google Cloud TTS voiceover (24-word default) | Voice comes from the video model | Add TTS and mix the audio |
 | Marathi overlays in Noto Sans Devanagari or Mukta; 9:16 end-card | FFmpeg text overlay, font and Devanagari shaping unchecked | Check shaping first; add end-card |
@@ -98,6 +98,9 @@ Read against what is built. Items marked **decide** need the client or you befor
 - Stitching runs in the Python service on Cloud Run, not in separate Cloud Run Jobs as the SOW describes. It needs a request timeout of 30 minutes.
 
 ## Technical risks to test early
+
+- **Veo has not been called yet either.** It uses a different Google call (`generate_videos`, polled) from Gemini Omni. The model name `veo-3.1-lite-generate-preview` (change with `VEO_MODEL`) and clip lengths of 4, 6 or 8 s come from search results, not Google's reference. The service asks for the next size up and trims with FFmpeg. Veo gets only the first customer photo, as a starting image.
+- **Model routing.** The model is chosen when a script is written, because it sets scene lengths (a 20 s video is 2 scenes on Omni and 3 on Veo). Both models share one credit rate and one Google quota counter; give them separate ones once real prices and limits are known.
 
 - **Gemini has not been called yet.** The integration follows the documentation and SDK 3.8. With a key, run `python -m app.check_gemini` in `services/ai` first.
 - **Gemini quota.** Tier 1 is 40 generations per day. A 30 s video uses 2, so about 20 finished videos per day, if none are retried or redone. Tier 2 (200) gives about 100; 500 per month needs about 17.

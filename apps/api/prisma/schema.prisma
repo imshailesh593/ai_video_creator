@@ -342,12 +342,20 @@ model Script {
   project    VideoProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
   version    Int
   scenes     Json // { style, scenes: [{ visual, voiceover, overlayText, seconds }] }
+  // Fixed when the script is written, because it decides how long each scene may be.
+  videoModel VideoModel   @default(OMNI)
   approvedAt DateTime?
   createdAt  DateTime     @default(now())
 
   renders RenderJob[]
 
   @@unique([projectId, version])
+}
+
+// VEO: Veo 3.1 Lite, clips up to 8 s. OMNI: Gemini Omni 1.2 Flash, clips up to 15 s.
+enum VideoModel {
+  VEO
+  OMNI
 }
 
 enum Resolution {
@@ -416,8 +424,9 @@ model GenerationRequest {
 
 // Single row (id = 1), editable by admins.
 model PipelineConfig {
-  id                     Int      @id @default(1)
-  enabled                Boolean  @default(true)
+  id                     Int        @id @default(1)
+  enabled                Boolean    @default(true)
+  videoModel             VideoModel @default(OMNI) // used for scripts written from now on
   creditsPerSecond720    Int      @default(3)
   creditsPerSecond1080   Int      @default(5)
   dailyRenderLimit       Int      @default(10) // per user, until plans exist

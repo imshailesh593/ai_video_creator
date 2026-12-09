@@ -41,6 +41,7 @@ const renderQuery = page.extend({
 });
 const pipelineBody = z.object({
   enabled: z.boolean(),
+  videoModel: z.enum(['VEO', 'OMNI']),
   creditsPerSecond720: z.number().int().min(0).max(1000),
   creditsPerSecond1080: z.number().int().min(0).max(1000),
   dailyRenderLimit: z.number().int().min(1).max(1000),
@@ -217,7 +218,7 @@ export class AdminController {
         orderBy: { createdAt: 'desc' },
         include: {
           clips: { select: { status: true } },
-          script: { select: { project: { select: { title: true, user: { select: { email: true } } } } } },
+          script: { select: { videoModel: true, project: { select: { title: true, user: { select: { email: true } } } } } },
         },
       }),
       this.db.renderJob.count({ where }),
@@ -227,6 +228,7 @@ export class AdminController {
       title: r.script.project.title,
       email: r.script.project.user.email,
       resolution: resolutionName(r.resolution),
+      videoModel: r.script.videoModel,
       status: r.status,
       error: r.error,
       creditCost: r.creditCost,

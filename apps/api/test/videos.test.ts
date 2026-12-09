@@ -107,6 +107,10 @@ describe('creating a render', () => {
     expect(sceneLengths(45)).toEqual([15, 15, 15]);
     expect(sceneLengths(60)).toEqual([15, 15, 15, 15]);
     expect(sceneLengths(50)).toEqual([13, 13, 12, 12]);
+    // Veo 3.1 Lite makes clips of 8 seconds at most.
+    expect(sceneLengths(15, 8)).toEqual([8, 7]);
+    expect(sceneLengths(20, 8)).toEqual([7, 7, 6]);
+    expect(sceneLengths(30, 8)).toEqual([8, 8, 7, 7]);
   });
 
   it('charges once for a double click', async () => {
@@ -262,5 +266,35 @@ describe('video API', () => {
     expect(done.status).toBe('COMPLETED');
     expect(await call('GET', done.videoUrl)).toMatchObject({ status: 200, body: 'video-bytes' });
     expect((await call('GET', done.videoUrl.replace('video.mp4', 'clip-0.mp4'))).status).toBe(404);
+  });
+
+  it('keeps the model a script was written for, even if the admin switches later', async () => {
+    const auth = await signUp('router@example.com');
+    const me = await call('GET', '/me', undefined, auth);
+    await applyCredits(db, { userId: me.body.id, delta: 500, reason: 'PLAN_GRANT', idempotencyKey: randomUUID() });
+    await db.pipelineConfig.upsert({ where: { id: 1 }, create: { videoModel: 'VEO' }, update: { videoModel: 'VEO' } });
+
+    const created = await call('POST', '/projects', {
+      businessName: 'Sai Sweets', businessType: 'sweet shop', offer: 'Fresh pedha every morning',
+      language: 'en', targetSeconds: 20, aspectRatio: '9:16', assetIds: [],
+    }, auth);
+    const at = `/projects/${created.body.id}`;
+    await call('POST', `${at}/script`, {}, auth);
+    const first = (await call('GET', at, undefined, auth)).body.script;
+    expect(first.scenes.map((x: { seconds: number }) => x.seconds)).toEqual([7, 7, 6]);
+
+    await db.pipelineConfig.update({ where: { id: 1 }, data: { videoModel: 'OMNI' } });
+    const edit = { style: first.style, scenes: first.scenes.map(({ seconds, ...rest }: { seconds: number }) => rest) };
+    expect((await call('PUT', `${at}/script`, edit, auth)).status).toBe(200);
+    expect((await call('PUT', `${at}/script`, { ...edit, scenes: edit.scenes.slice(0, 2) }, auth)).status).toBe(400);
+    await call('POST', `${at}/script/approve`, {}, auth);
+
+    const render = await call('POST', `${at}/renders`, { resolution: '720p' }, auth);
+    await drive(render.body.id);
+    expect(ai.clips.map((c) => [c.model, c.seconds])).toEqual([['veo', 7], ['veo', 7], ['veo', 6]]);
+
+    await call('POST', `${at}/script`, {}, auth); // a new script uses today's setting
+    const fresh = (await call('GET', at, undefined, auth)).body.script;
+    expect(fresh.scenes.map((x: { seconds: number }) => x.seconds)).toEqual([10, 10]);
   });
 });

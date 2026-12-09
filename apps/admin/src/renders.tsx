@@ -2,7 +2,7 @@ import { useTable } from '@refinedev/core';
 import { Page, Pager, useAction } from './ui';
 
 interface Render {
-  id: string; title: string; email: string | null; resolution: string; status: string; error: string | null;
+  id: string; title: string; email: string | null; resolution: string; videoModel: 'VEO' | 'OMNI'; status: string; error: string | null;
   creditCost: number; clipsDone: number; clipsTotal: number; createdAt: string;
 }
 
@@ -37,13 +37,14 @@ export function Renders() {
     >
       <div className="card overflow-x-auto">
         <table className="table">
-          <thead><tr><th>Created</th><th>Video</th><th>Size</th><th>Credits</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>Created</th><th>Video</th><th>Size</th><th>Model</th><th>Credits</th><th>Status</th><th /></tr></thead>
           <tbody>
             {result.data.map((r) => (
               <tr key={r.id}>
                 <td className="whitespace-nowrap">{new Date(r.createdAt).toLocaleString('en-IN')}</td>
                 <td>{r.title}<span className="block text-xs text-slate-500">{r.email}</span></td>
                 <td>{r.resolution}</td>
+                <td>{r.videoModel === 'VEO' ? 'Veo 3.1 Lite' : 'Gemini Omni'}</td>
                 <td>{r.creditCost}</td>
                 <td>
                   {r.status} <span className="text-xs text-slate-500">{r.clipsDone}/{r.clipsTotal} clips</span>

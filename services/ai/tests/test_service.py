@@ -72,3 +72,16 @@ def test_production_refuses_the_fake_provider(monkeypatch):
 
     with pytest.raises(RuntimeError):
         load_settings()
+
+
+def test_veo_clips_are_at_most_8_seconds(client):
+    body = {**clip("v/1.mp4"), "model": "veo", "seconds": 9}
+    assert client.post("/v1/clips", json=body, headers=AUTH).status_code == 422
+    assert client.post("/v1/clips", json={**body, "seconds": 7}, headers=AUTH).status_code == 200
+    assert client.post("/v1/clips", json={**clip("o/1.mp4"), "seconds": 15}, headers=AUTH).status_code == 200
+
+
+def test_veo_asks_for_the_next_size_up():
+    from app.providers import veo_seconds
+
+    assert [veo_seconds(n) for n in (3, 4, 5, 6, 7, 8)] == [4, 4, 6, 6, 8, 8]

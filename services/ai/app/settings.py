@@ -16,6 +16,7 @@ class Settings:
     provider: str
     gemini_api_key: str
     video_model: str
+    veo_model: str
     text_model: str
     storage: str
     storage_dir: Path
@@ -33,6 +34,7 @@ def load_settings() -> Settings:
         provider=_env("AI_PROVIDER", "fake"),
         gemini_api_key=_env("GEMINI_API_KEY"),
         video_model=_env("GEMINI_VIDEO_MODEL", "gemini-omni-1.2-flash"),
+        veo_model=_env("VEO_MODEL", "veo-3.1-lite-generate-preview"),
         text_model=_env("GEMINI_TEXT_MODEL", "gemini-3.8-flash"),
         storage=_env("STORAGE", "local"),
         storage_dir=Path(_env("STORAGE_DIR") or REPO_ROOT / ".storage"),

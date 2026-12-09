@@ -33,16 +33,44 @@ def clip_prompt(request: ClipRequest) -> str:
     return "\n".join(parts)
 
 
+VEO_SECONDS = (4, 6, 8)
+
+
+def veo_seconds(wanted: int) -> int:
+    """The shortest clip Veo makes that is at least as long as the scene."""
+    return next(size for size in VEO_SECONDS if size >= wanted)
+
+
+def trim(source: Path, seconds: int, target: Path) -> None:
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-i", str(source), "-t", str(seconds),
+         "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(target)],
+        check=True, capture_output=True, timeout=300,
+    )
+
+
+def _translate(error: Exception) -> Exception:
+    """Maps a Google API error to the kinds the API knows how to handle."""
+    status = getattr(error, "status_code", None) or getattr(error, "code", None)
+    if status == 429:
+        return QuotaExceeded(str(error))
+    if status == 400:
+        words = ("safety", "policy", "blocked")
+        return Blocked(str(error)) if any(w in str(error).lower() for w in words) else Rejected(str(error))
+    return error
+
+
 class GeminiProvider:
     """Written against google-genai 3.8. Not yet run with a real API key."""
 
-    def __init__(self, api_key: str, video_model: str, text_model: str):
+    def __init__(self, api_key: str, video_model: str, text_model: str, veo_model: str = "veo-3.1-lite-generate-preview"):
         from google import genai
 
         if not api_key:
             raise RuntimeError("GEMINI_API_KEY is not set")
         self.client = genai.Client(api_key=api_key)
         self.video_model = video_model
+        self.veo_model = veo_model
         self.text_model = text_model
 
     def script(self, request: ScriptRequest) -> Script:
@@ -71,6 +99,8 @@ class GeminiProvider:
         return script
 
     def clip(self, request: ClipRequest, references: list[tuple[bytes, str]], target: Path) -> str:
+        if request.model == "veo":
+            return self._veo_clip(request, references, target)
         prompt = clip_prompt(request)
         content = prompt
         if references:
@@ -102,18 +132,55 @@ class GeminiProvider:
             self._download(video.uri, target)
         return interaction.id or ""
 
+    def _veo_clip(self, request: ClipRequest, references: list[tuple[bytes, str]], target: Path) -> str:
+        """Veo uses long-running operations, not the interactions API. Not yet run with a real key."""
+        from google.genai import types
+
+        # Veo makes 4, 6 or 8 second clips, so ask for the next size up and trim to the scene.
+        asked = veo_seconds(request.seconds)
+        image = None
+        if references:  # Veo takes one starting image; the first photo sets the look.
+            data, mime = references[0]
+            image = types.Image(image_bytes=data, mime_type=mime)
+        try:
+            operation = self.client.models.generate_videos(
+                model=self.veo_model,
+                prompt=clip_prompt(request),
+                image=image,
+                config=types.GenerateVideosConfig(
+                    aspect_ratio=request.aspect_ratio,
+                    resolution=request.resolution,
+                    duration_seconds=asked,
+                    number_of_videos=1,
+                ),
+            )
+            deadline = time.monotonic() + 600
+            while not operation.done:
+                if time.monotonic() > deadline:
+                    raise RuntimeError("Timed out waiting for Veo")
+                time.sleep(10)
+                operation = self.client.operations.get(operation)
+        except Exception as error:
+            raise _translate(error) from error
+        if operation.error:
+            message = str(operation.error)
+            raise (Blocked if any(w in message.lower() for w in ("safety", "policy", "blocked")) else RuntimeError)(message)
+        videos = operation.response.generated_videos if operation.response else None
+        if not videos:
+            raise Blocked("No video was returned; the content filter likely refused it")
+        video = videos[0].video
+        if not video.video_bytes:
+            self.client.files.download(file=video)
+        raw = target.with_name("veo-raw.mp4")
+        raw.write_bytes(video.video_bytes)
+        trim(raw, request.seconds, target)
+        return operation.name or ""
+
     def _create(self, **body):
         try:
             return self.client.interactions.create(timeout=600.0, **body)
         except Exception as error:
-            status = getattr(error, "status_code", None)
-            if status == 429:
-                raise QuotaExceeded(str(error)) from error
-            if status == 400:
-                if any(word in str(error).lower() for word in ("safety", "policy", "blocked")):
-                    raise Blocked(str(error)) from error
-                raise Rejected(str(error)) from error
-            raise
+            raise _translate(error) from error
 
     def _download(self, uri: str, target: Path) -> None:
         name = "files/" + uri.split("files/", 1)[1].split(":")[0].split("?")[0]

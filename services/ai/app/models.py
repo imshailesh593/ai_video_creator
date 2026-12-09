@@ -1,10 +1,14 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 Resolution = Literal["360p", "720p", "1080p"]
 AspectRatio = Literal["9:16", "16:9"]
 Language = Literal["en", "hi", "mr"]
+
+VideoModel = Literal["omni", "veo"]
+# The longest clip each model makes in one call.
+MAX_CLIP_SECONDS: dict[str, int] = {"omni": 15, "veo": 8}
 
 LANGUAGE_NAMES = {"en": "English", "hi": "Hindi", "mr": "Marathi"}
 
@@ -36,6 +40,7 @@ class Script(BaseModel):
 
 
 class ClipRequest(BaseModel):
+    model: VideoModel = "omni"
     style: str = Field(max_length=1000)
     visual: str = Field(max_length=1500)
     voiceover: str = Field(default="", max_length=600)
@@ -45,6 +50,13 @@ class ClipRequest(BaseModel):
     aspect_ratio: AspectRatio
     reference_keys: list[str] = Field(default_factory=list, max_length=3)
     output_key: str
+
+    @model_validator(mode="after")
+    def fits_the_model(self):
+        limit = MAX_CLIP_SECONDS[self.model]
+        if self.seconds > limit:
+            raise ValueError(f"{self.model} makes clips of {limit} seconds at most")
+        return self
 
 
 class StitchClip(BaseModel):

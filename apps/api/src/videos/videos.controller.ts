@@ -11,7 +11,8 @@ import { AuthGuard, CurrentUser, type Principal } from '../http/guards.js';
 import { AI, DB, QUEUE, STORAGE } from '../http/tokens.js';
 import { Zod } from '../http/validation.js';
 import { AiError, type AiClient, type Brief, type ScriptContent } from './ai-client.js';
-import { createRender, creditRate, pipelineConfig, resolutionName, sceneLengths } from './pipeline.js';
+import { MODEL_MAX_SECONDS, createRender, creditRate, pipelineConfig, resolutionName, sceneLengths } from './pipeline.js';
+import type { VideoModel } from '../generated/prisma/client.js';
 import type { RenderQueue } from './queue.js';
 import type { Storage } from './storage.js';
 
@@ -168,7 +169,7 @@ export class VideosController {
       content = await this.ai.script(
         project.brief as unknown as Brief,
         project.language,
-        sceneLengths(project.targetSeconds),
+        sceneLengths(project.targetSeconds, MODEL_MAX_SECONDS[config.videoModel]),
       );
     } catch (error) {
       if (error instanceof AiError && error.code === 'BLOCKED') {
@@ -177,7 +178,7 @@ export class VideosController {
       if (error instanceof AiError) throw new ServiceUnavailableException('Script writing is busy. Try again shortly.');
       throw error;
     }
-    await this.saveVersion(id, content);
+    await this.saveVersion(id, content, config.videoModel);
     return { ok: true };
   }
 
@@ -189,12 +190,16 @@ export class VideosController {
     @Body(new Zod(scriptBody)) body: z.infer<typeof scriptBody>,
   ) {
     const project = await this.owned(userId, id);
-    const lengths = sceneLengths(project.targetSeconds);
+    const latest = await this.latestScript(id);
+    if (!latest) throw new BadRequestException('Write the script first');
+    // Edits keep the model the script was written for, so scene lengths stay valid.
+    const lengths = sceneLengths(project.targetSeconds, MODEL_MAX_SECONDS[latest.videoModel]);
     if (body.scenes.length !== lengths.length) throw new BadRequestException(`This video has ${lengths.length} scenes`);
-    await this.saveVersion(id, {
-      style: body.style,
-      scenes: body.scenes.map((s, i) => ({ ...s, seconds: lengths[i]! })),
-    });
+    await this.saveVersion(
+      id,
+      { style: body.style, scenes: body.scenes.map((s, i) => ({ ...s, seconds: lengths[i]! })) },
+      latest.videoModel,
+    );
     return { ok: true };
   }
 
@@ -233,10 +238,10 @@ export class VideosController {
     return this.db.script.findFirst({ where: { projectId }, orderBy: { version: 'desc' } });
   }
 
-  private async saveVersion(projectId: string, content: ScriptContent) {
+  private async saveVersion(projectId: string, content: ScriptContent, videoModel: VideoModel) {
     const latest = await this.latestScript(projectId);
     await this.db.script.create({
-      data: { projectId, version: (latest?.version ?? 0) + 1, scenes: content as object },
+      data: { projectId, version: (latest?.version ?? 0) + 1, scenes: content as object, videoModel },
     });
   }
 }

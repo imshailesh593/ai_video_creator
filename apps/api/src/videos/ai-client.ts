@@ -25,7 +25,10 @@ export interface ScriptContent {
   scenes: { visual: string; voiceover: string; overlayText: string; seconds: number }[];
 }
 
+export type VideoModelName = 'veo' | 'omni';
+
 export interface ClipInput {
+  model: VideoModelName;
   style: string;
   visual: string;
   voiceover: string;
@@ -89,6 +92,7 @@ export class HttpAiClient implements AiClient {
 
   async clip(input: ClipInput) {
     const body = await this.post<{ provider_ref: string | null }>('/v1/clips', {
+      model: input.model,
       style: input.style,
       visual: input.visual,
       voiceover: input.voiceover,

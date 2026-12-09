@@ -21,7 +21,7 @@ def create_app() -> FastAPI:
     settings = load_settings()
     storage = create_storage(settings)
     provider = (
-        GeminiProvider(settings.gemini_api_key, settings.video_model, settings.text_model)
+        GeminiProvider(settings.gemini_api_key, settings.video_model, settings.text_model, settings.veo_model)
         if settings.provider == "gemini"
         else FakeProvider()
     )
