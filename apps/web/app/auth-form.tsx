@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { AuthLayout } from './auth-layout';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
@@ -30,9 +31,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   }
 
   return (
-    <main className="mx-auto max-w-sm px-6 py-16">
-      <form onSubmit={submit} className="card space-y-4">
-        <h1 className="text-xl font-semibold">{signUp ? 'Create your account' : 'Sign in'}</h1>
+    <AuthLayout>
+      <form onSubmit={submit} className="card space-y-5 sm:p-8">
+        <h1 className="text-2xl font-extrabold tracking-tight">{signUp ? 'Create your account' : 'Sign in'}</h1>
         {signUp && (
           <label className="block">
             <span className="label">Name</span>
@@ -53,7 +54,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         </label>
         {!signUp && (
           <p className="text-right text-sm">
-            <Link className="text-indigo-600 underline" href="/forgot-password">Forgot password?</Link>
+            <Link className="link" href="/forgot-password">Forgot password?</Link>
           </p>
         )}
         {signUp && (
@@ -65,13 +66,13 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         {closed && <p className="error" role="alert">New sign-ups are paused. Please try again later.</p>}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn w-full" disabled={busy || closed}>{signUp ? 'Create account' : 'Sign in'}</button>
-        <p className="text-center text-sm text-slate-600">
+        <p className="text-center text-sm text-stone-600">
           {signUp ? 'Already registered? ' : 'New here? '}
-          <Link className="text-indigo-600 underline" href={signUp ? '/login' : '/register'}>
+          <Link className="link" href={signUp ? '/login' : '/register'}>
             {signUp ? 'Sign in' : 'Create an account'}
           </Link>
         </p>
       </form>
-    </main>
+    </AuthLayout>
   );
 }

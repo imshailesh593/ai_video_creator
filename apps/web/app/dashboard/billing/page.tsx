@@ -86,17 +86,17 @@ export default function BillingPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-baseline">
-        <h1 className="mr-auto text-2xl font-semibold">Plan &amp; billing</h1>
-        <span className="text-sm text-slate-500">{me.data?.credits ?? '…'} credits</span>
+        <h1 className="mr-auto text-3xl font-extrabold tracking-tight">Plan &amp; billing</h1>
+        <span className="text-sm text-stone-500">{me.data?.credits ?? '…'} credits</span>
       </div>
       {message.text && <p className={message.ok ? 'notice' : 'error'} role="alert">{message.text}</p>}
 
       {(access || subscription) && (
         <div className="card space-y-2">
-          <h2 className="font-semibold">Your plan: {access?.planName ?? subscription!.planName}</h2>
+          <h2 className="text-lg font-bold">Your plan: {access?.planName ?? subscription!.planName}</h2>
           {!access && subscription?.status === 'PENDING' && (
             <>
-              <p className="text-sm text-slate-600">Waiting for the payment to be confirmed.</p>
+              <p className="text-sm text-stone-600">Waiting for the payment to be confirmed.</p>
               <button className="btn-quiet" disabled={busy} onClick={() => run(() => api.request('POST', '/billing/sync', {}))}>Check again</button>
               {mode === 'fake' && (
                 <button className="btn ml-2" disabled={busy} onClick={() => run(() => api.request('POST', '/billing/dev/pay', {}), 'Test payment recorded')}>
@@ -109,7 +109,7 @@ export default function BillingPage() {
             <p className="error">The last renewal did not go through. Check your UPI app or card.</p>
           )}
           {access && (
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-stone-600">
               {subscription?.status === 'ACTIVE' ? `Renews around ${date(access.until)}.` : `Available until ${date(access.until)}.`}
             </p>
           )}
@@ -126,7 +126,7 @@ export default function BillingPage() {
       )}
 
       <form onSubmit={saveProfile} className="card grid gap-3 md:grid-cols-2">
-        <h2 className="font-semibold md:col-span-2">Billing details (printed on your invoice)</h2>
+        <h2 className="text-lg font-bold md:col-span-2">Billing details (printed on your invoice)</h2>
         <label><span className="label">Name or business name</span>
           <input className="field" name="name" defaultValue={profile?.name} required maxLength={100} /></label>
         <label><span className="label">Mobile number</span>
@@ -143,33 +143,33 @@ export default function BillingPage() {
 
       {!paying && (
         <div>
-          <h2 className="mb-2 font-semibold">Choose a plan</h2>
-          {!profile && <p className="mb-2 text-sm text-slate-600">Save your billing details first.</p>}
+          <h2 className="mb-2 text-lg font-bold">Choose a plan</h2>
+          {!profile && <p className="mb-2 text-sm text-stone-600">Save your billing details first.</p>}
           {access && (
-            <p className="mb-2 text-sm text-slate-600">
+            <p className="mb-2 text-sm text-stone-600">
               You still have time on your current plan. Subscribing now charges a new month today and starts it at once.
             </p>
           )}
-          {plans.data?.length === 0 && <p className="text-sm text-slate-500">Plans are coming soon.</p>}
+          {plans.data?.length === 0 && <p className="text-sm text-stone-500">Plans are coming soon.</p>}
           <div className="grid gap-4 md:grid-cols-3">
             {plans.data?.map((p) => (
               <div key={p.id} className="card space-y-2">
                 <p className="font-semibold">{p.name}</p>
-                <p className="text-2xl font-bold">{rupees(p.pricePaise)}<span className="text-sm font-normal text-slate-500"> / month</span></p>
-                <p className="text-sm text-slate-600">{p.monthlyCredits} credits · {p.dailyVideoLimit} videos a day · up to {p.maxResolution}</p>
+                <p className="text-2xl font-bold">{rupees(p.pricePaise)}<span className="text-sm font-normal text-stone-500"> / month</span></p>
+                <p className="text-sm text-stone-600">{p.monthlyCredits} credits · {p.dailyVideoLimit} videos a day · up to {p.maxResolution}</p>
                 <button className="btn" disabled={busy || !profile} onClick={() => choose(p)}>Subscribe</button>
               </div>
             ))}
           </div>
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-stone-500">
             Prices include GST. You approve a monthly auto-payment by UPI or card; the first month is charged then.
           </p>
         </div>
       )}
 
       <div className="card overflow-x-auto">
-        <h2 className="mb-2 font-semibold">Invoices</h2>
-        {!invoices.length ? <p className="text-sm text-slate-500">No payments yet.</p> : (
+        <h2 className="mb-2 text-lg font-bold">Invoices</h2>
+        {!invoices.length ? <p className="text-sm text-stone-500">No payments yet.</p> : (
           <table className="table">
             <thead><tr><th className="max-sm:hidden">Date</th><th>Number</th><th className="max-sm:hidden">Type</th><th>Amount</th><th /></tr></thead>
             <tbody>
@@ -178,7 +178,7 @@ export default function BillingPage() {
                   <td className="max-sm:hidden">{date(i.issuedAt)}</td>
                   <td>
                     {i.number}
-                    <span className="block text-xs text-slate-500 sm:hidden">{date(i.issuedAt)} · {i.kind === 'INVOICE' ? 'Payment' : 'Refund'}</span>
+                    <span className="block text-xs text-stone-500 sm:hidden">{date(i.issuedAt)} · {i.kind === 'INVOICE' ? 'Payment' : 'Refund'}</span>
                   </td>
                   <td className="max-sm:hidden">{i.kind === 'INVOICE' ? 'Payment' : 'Refund'}</td>
                   <td>{rupees(i.totalPaise)}</td>

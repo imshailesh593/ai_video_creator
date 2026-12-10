@@ -1,6 +1,7 @@
 import { ApiError } from '@avp/client';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { useLogin } from '@refinedev/core';
+import { ShieldCheck } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useState, type FormEvent } from 'react';
 import { api } from './providers';
@@ -75,9 +76,10 @@ export function Login() {
     });
 
   return (
-    <main className="mx-auto max-w-sm px-6 py-16">
-      <form onSubmit={submit} className="card space-y-4">
-        <h1 className="text-xl font-semibold">Admin sign in</h1>
+    <main className="grid min-h-screen place-items-center bg-ink-950 bg-[radial-gradient(60rem_30rem_at_90%_-10%,rgb(226_83_10/0.35),transparent)] px-5 py-10">
+      <form onSubmit={submit} className="card w-full max-w-sm space-y-4 sm:p-8">
+        <span className="grid size-11 place-items-center rounded-xl bg-gradient-to-br from-marigold to-brand-600 text-white"><ShieldCheck className="size-6" aria-hidden /></span>
+        <h1 className="text-2xl font-bold tracking-tight">Admin sign in</h1>
         {(step.name === 'password' || step.name === 'second') && (
           <>
             <input className="field" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -95,7 +97,7 @@ export function Login() {
           <div className="text-sm">
             <p>Scan this with an authenticator app, then enter the 6-digit code.</p>
             <img className="mx-auto my-2" src={step.qr} alt="2FA setup QR code" />
-            <p className="break-all text-slate-500">Or type the key: {step.secret}</p>
+            <p className="break-all text-stone-500">Or type the key: {step.secret}</p>
           </div>
         )}
         {(step.name === 'enrol' || (step.name === 'second' && step.methods.includes('totp'))) && (

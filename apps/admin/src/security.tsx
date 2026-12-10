@@ -45,17 +45,17 @@ export function Security() {
     <Page title="Security" error={error}>
       {notice && <p className="notice">{notice}</p>}
       <div className="card max-w-xl space-y-3">
-        <h2 className="font-semibold">Second factor for signing in</h2>
-        <p className="text-sm text-slate-600">
+        <h2 className="text-lg font-bold">Second factor for signing in</h2>
+        <p className="text-sm text-stone-600">
           Authenticator app: <strong>{data?.authenticatorApp ? 'on' : 'off'}</strong>. Keep at least one second factor, and add a spare key in case one is lost.
         </p>
-        {data?.keys.length === 0 && <p className="text-sm text-slate-500">No security keys yet.</p>}
-        <ul className="divide-y divide-slate-100">
+        {data?.keys.length === 0 && <p className="text-sm text-stone-500">No security keys yet.</p>}
+        <ul className="divide-y divide-stone-100">
           {data?.keys.map((k) => (
             <li key={k.id} className="flex items-center gap-3 py-2">
               <div className="mr-auto">
                 <p className="font-medium">{k.name}</p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-stone-500">
                   Added {new Date(k.createdAt).toLocaleDateString('en-IN')}
                   {k.lastUsedAt ? `, last used ${new Date(k.lastUsedAt).toLocaleDateString('en-IN')}` : ', not used yet'}
                 </p>

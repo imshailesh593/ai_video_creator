@@ -1,18 +1,63 @@
 @import 'tailwindcss';
 
+/* Shared look for the customer site and the admin panel. Each app sets --font-body and --font-heading. */
+@theme {
+  --color-brand-50: #fff6ed;
+  --color-brand-100: #ffead5;
+  --color-brand-200: #fed2aa;
+  --color-brand-300: #fdb274;
+  --color-brand-400: #fb8a3c;
+  --color-brand-500: #f56a14;
+  --color-brand-600: #e2530a;
+  --color-brand-700: #bb3f0b; /* the lightest shade that carries white text */
+  --color-brand-800: #953311;
+  --color-brand-900: #782c11;
+
+  --color-ink-700: #3b3150;
+  --color-ink-800: #261e38;
+  --color-ink-900: #1a1428;
+  --color-ink-950: #110c1c;
+
+  --color-paper: #fbf8f4;
+  --color-marigold: #ffb82e;
+
+  --shadow-soft: 0 1px 2px rgb(26 20 40 / 0.05), 0 8px 24px -12px rgb(26 20 40 / 0.12);
+}
+
+@theme inline {
+  --font-sans: var(--font-body, ui-sans-serif), system-ui, 'Segoe UI', sans-serif;
+  --font-display: var(--font-heading, var(--font-body, ui-sans-serif)), system-ui, sans-serif;
+}
+
 @layer base {
-  body { @apply bg-slate-50 text-slate-900 antialiased; }
+  html { scroll-behavior: smooth; }
+  body { @apply bg-paper text-ink-900 antialiased; }
+  h1, h2, h3 { @apply font-display; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand-600; }
 }
 
 @layer components {
-  .card { @apply rounded-xl border border-slate-200 bg-white p-5 shadow-sm; }
-  .btn { @apply inline-flex cursor-pointer items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-quiet { @apply inline-flex cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-white; }
-  .field { @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200; }
-  .label { @apply mb-1 block text-sm font-medium text-slate-700; }
-  .error { @apply rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700; }
-  .notice { @apply rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800; }
+  .card { @apply rounded-2xl border border-stone-200/80 bg-white p-5 shadow-soft sm:p-6; }
+
+  .btn { @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-brand-700; }
+  .btn-quiet { @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-sm font-semibold text-ink-800 transition hover:border-stone-400 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-stone-300 disabled:hover:bg-white; }
+
+  .field { @apply block w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm transition outline-none placeholder:text-stone-400 focus:border-brand-600 focus:ring-4 focus:ring-brand-100; }
+  .label { @apply mb-1.5 block text-sm font-semibold text-ink-800; }
+  .link { @apply font-semibold text-brand-700 underline-offset-4 hover:underline; }
+
+  .error { @apply rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800; }
+  .notice { @apply rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900; }
+
   .table { @apply w-full text-left text-sm; }
-  .table th { @apply border-b border-slate-200 px-2 py-2 sm:px-3 text-xs font-semibold tracking-wide text-slate-500 uppercase; }
-  .table td { @apply border-b border-slate-100 px-2 py-2 sm:px-3 align-top; }
+  .table th { @apply border-b border-stone-200 px-2 py-2.5 text-xs font-semibold tracking-wider text-stone-500 uppercase sm:px-3; }
+  .table td { @apply border-b border-stone-100 px-2 py-3 align-top sm:px-3; }
+  .table tbody tr { @apply transition-colors hover:bg-stone-50/70; }
+  .table tbody tr:last-child td { @apply border-b-0; }
+
+  .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset; }
+  .badge-good { @apply bg-emerald-50 text-emerald-800 ring-emerald-600/20; }
+  .badge-warn { @apply bg-amber-50 text-amber-800 ring-amber-600/25; }
+  .badge-bad { @apply bg-red-50 text-red-800 ring-red-600/20; }
+  .badge-plain { @apply bg-stone-100 text-stone-700 ring-stone-500/20; }
 }

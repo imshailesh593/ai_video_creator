@@ -1,1 +1,29 @@
 @import '@avp/client/theme.css';
+
+/* The example video on the landing page: three scenes taking turns. */
+.reel > * {
+  opacity: 0;
+  animation: reel 12s infinite;
+}
+.reel > :nth-child(2) { animation-delay: 4s; }
+.reel > :nth-child(3) { animation-delay: 8s; }
+@keyframes reel {
+  0% { opacity: 0; transform: scale(1.04); }
+  4%, 31% { opacity: 1; transform: scale(1); }
+  35%, 100% { opacity: 0; }
+}
+
+.reel-bar {
+  transform-origin: left;
+  animation: reel-bar 12s linear infinite;
+}
+@keyframes reel-bar {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel > * { animation: none; }
+  .reel > :first-child { opacity: 1; }
+  .reel-bar { animation: none; transform: scaleX(0.33); }
+}

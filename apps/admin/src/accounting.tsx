@@ -41,12 +41,12 @@ export function Accounting() {
           ['Average per subscriber', r && rupees(r.arpuPaise)],
         ].map(([label, value]) => (
           <div key={String(label)} className="card">
-            <p className="text-sm text-slate-500">{label}</p>
+            <p className="text-sm text-stone-500">{label}</p>
             <p className="text-2xl font-bold">{value ?? '…'}</p>
           </div>
         ))}
       </div>
-      <p className="text-sm text-slate-500">Recurring revenue is shown without GST. Months are in India time.</p>
+      <p className="text-sm text-stone-500">Recurring revenue is shown without GST. Months are in India time.</p>
       {r && r.byPlan.length > 0 && (
         <div className="card max-w-xl overflow-x-auto">
           <table className="table">
@@ -55,8 +55,8 @@ export function Accounting() {
           </table>
         </div>
       )}
-      <div className="card overflow-x-auto">
-        <table className="table">
+      <div className="card overflow-x-auto sm:px-2">
+        <table className="table [&_td]:px-2! [&_td]:text-[13px] [&_th]:px-2! [&_th]:tracking-normal">
           <thead>
             <tr><th>Month</th><th>Invoiced</th><th>Refunds</th><th>GST</th><th>Revenue without GST</th><th>New subscribers</th><th>Commission earned</th><th>Payouts paid</th><th>TDS kept</th><th /></tr>
           </thead>
@@ -66,7 +66,7 @@ export function Accounting() {
                 <td className="whitespace-nowrap">{m.month}</td><td>{rupees(m.invoicedPaise)}</td><td>{rupees(m.creditNotesPaise)}</td>
                 <td>{rupees(m.taxPaise)}</td><td className="font-semibold">{rupees(m.netRevenuePaise)}</td><td>{m.newSubscribers}</td>
                 <td>{rupees(m.commissionPaise)}</td><td>{rupees(m.payoutsPaidPaise)}</td><td>{rupees(m.tdsPaise)}</td>
-                <td><button className="btn-quiet whitespace-nowrap" onClick={() => void download(m.month)}>Invoices (CSV)</button></td>
+                <td><button className="btn-quiet px-2 py-1 text-xs whitespace-nowrap" onClick={() => void download(m.month)}>Invoices (CSV)</button></td>
               </tr>
             ))}
           </tbody>

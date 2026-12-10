@@ -1,7 +1,7 @@
 import { rupees } from '@avp/client';
 import { useTable } from '@refinedev/core';
 import { useState, type FormEvent } from 'react';
-import { Page, useAction } from './ui';
+import { Page, Status, useAction } from './ui';
 
 interface Plan {
   id: string; code: string; name: string; pricePaise: number; gstRateBps: number; monthlyCredits: number;
@@ -47,23 +47,23 @@ export function Plans() {
           <tbody>
             {result.data.map((p) => (
               <tr key={p.id}>
-                <td>{p.name}<span className="block text-xs text-slate-500">{p.code}</span></td>
+                <td>{p.name}<span className="block text-xs text-stone-500">{p.code}</span></td>
                 <td>{rupees(p.pricePaise)}</td>
                 <td>{p.monthlyCredits}</td>
                 <td>{p.dailyVideoLimit}</td>
                 <td>{p.maxResolution}</td>
-                <td>{p.active ? 'Yes' : 'No'}</td>
+                <td><Status value={p.active ? 'Yes' : 'No'} /></td>
                 <td><button className="btn-quiet" onClick={() => setEditing(p)}>Edit</button></td>
               </tr>
             ))}
           </tbody>
         </table>
-        {!result.data.length && !tableQuery.isLoading && <p className="p-3 text-sm text-slate-500">No plans yet.</p>}
+        {!result.data.length && !tableQuery.isLoading && <p className="p-3 text-sm text-stone-500">No plans yet.</p>}
       </div>
 
       {editing && (
         <form key={plan?.id ?? 'new'} onSubmit={save} className="card grid max-w-xl gap-3 md:grid-cols-2">
-          <h2 className="font-semibold md:col-span-2">{plan ? `Edit ${plan.name}` : 'New plan'}</h2>
+          <h2 className="text-lg font-bold md:col-span-2">{plan ? `Edit ${plan.name}` : 'New plan'}</h2>
           {input('name', 'Name', plan?.name)}
           {input('code', 'Code', plan?.code, { pattern: '[a-z0-9\\-]{2,30}' })}
           {input('price', 'Monthly price in ₹, GST included', plan ? plan.pricePaise / 100 : undefined, { type: 'number', min: 1, max: 15000, step: '0.01' })}
@@ -79,7 +79,7 @@ export function Plans() {
           <label className="flex items-center gap-2 text-sm font-medium">
             <input type="checkbox" name="active" defaultChecked={plan?.active ?? true} /> On sale
           </label>
-          <p className="text-sm text-slate-500 md:col-span-2">Changes apply to new subscriptions. Existing subscribers keep the price and credits they signed up for.</p>
+          <p className="text-sm text-stone-500 md:col-span-2">Changes apply to new subscriptions. Existing subscribers keep the price and credits they signed up for.</p>
           <div className="flex gap-2 md:col-span-2">
             <button className="btn" disabled={busy}>Save</button>
             <button type="button" className="btn-quiet" onClick={() => setEditing(undefined)}>Cancel</button>

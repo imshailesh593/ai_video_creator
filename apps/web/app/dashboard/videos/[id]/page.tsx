@@ -98,8 +98,8 @@ export default function VideoPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-baseline">
-        <h1 className="mr-auto text-2xl font-semibold">{title}</h1>
-        <span className="text-sm text-slate-500">{me.data?.credits ?? '…'} credits</span>
+        <h1 className="mr-auto text-3xl font-extrabold tracking-tight">{title}</h1>
+        <span className="text-sm text-stone-500">{me.data?.credits ?? '…'} credits</span>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
 
@@ -111,13 +111,13 @@ export default function VideoPage() {
         </div>
       ) : (
         <form key={script.id} onSubmit={save} onChange={() => setDirty(true)} className="card space-y-4">
-          <h2 className="font-semibold">Script {script.approved && <span className="ml-2 text-sm text-green-700">Approved</span>}</h2>
+          <h2 className="text-lg font-bold">Script {script.approved && <span className="ml-2 text-sm text-green-700">Approved</span>}</h2>
           <label className="block">
             <span className="label">Overall look</span>
             <textarea className="field" name="style" rows={2} defaultValue={script.style} required />
           </label>
           {script.scenes.map((scene, i) => (
-            <fieldset key={i} className="space-y-2 border-t border-slate-100 pt-3">
+            <fieldset key={i} className="space-y-2 border-t border-stone-100 pt-3">
               <legend className="text-sm font-semibold">Scene {i + 1} · {scene.seconds}s</legend>
               <label className="block"><span className="label">What we see</span>
                 <textarea className="field" name={`visual${i}`} rows={2} defaultValue={scene.visual} required /></label>
@@ -146,8 +146,8 @@ export default function VideoPage() {
 
       {script?.approved && (
         <div className="card space-y-3">
-          <h2 className="font-semibold">Create the video</h2>
-          <p className="text-sm text-slate-600">
+          <h2 className="text-lg font-bold">Create the video</h2>
+          <p className="text-sm text-stone-600">
             Your script is approved. Credits are used when you start, and returned if the video cannot be made.
           </p>
           <div className="flex flex-wrap gap-2">
@@ -155,7 +155,7 @@ export default function VideoPage() {
             {options.data?.maxResolution === '1080p' && renderButton('1080p', 'Make 1080p')}
           </div>
           {options.data && options.data.maxResolution !== '1080p' && (
-            <p className="text-sm text-slate-500">Your plan goes up to {options.data.maxResolution}.</p>
+            <p className="text-sm text-stone-500">Your plan goes up to {options.data.maxResolution}.</p>
           )}
         </div>
       )}
@@ -165,9 +165,9 @@ export default function VideoPage() {
           <div key={r.id} className="card space-y-2">
             <p className="text-sm font-semibold">
               {r.resolution === '360p' ? 'Preview (360p), earlier' : r.resolution}
-              {r.scriptId !== script?.id && <span className="ml-2 font-normal text-slate-500">earlier script</span>}
+              {r.scriptId !== script?.id && <span className="ml-2 font-normal text-stone-500">earlier script</span>}
             </p>
-            {ACTIVE.includes(r.status) && <p className="text-sm text-slate-600" role="status">{progress(r)}</p>}
+            {ACTIVE.includes(r.status) && <p className="text-sm text-stone-600" role="status">{progress(r)}</p>}
             {r.message && <p className="error">{r.message}</p>}
             {r.videoUrl && <Player key={r.id} url={r.videoUrl} wide={aspectRatio === '16:9'} />}
             {r.downloadUrl && <a className="btn-quiet" href={mediaUrl(r.downloadUrl)}>Download</a>}

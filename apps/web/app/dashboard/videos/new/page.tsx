@@ -54,7 +54,7 @@ export default function NewVideo() {
 
   return (
     <form onSubmit={submit} className="card mx-auto max-w-2xl space-y-4">
-      <h1 className="text-xl font-semibold">Tell us about your offer</h1>
+      <h1 className="text-2xl font-extrabold tracking-tight">Tell us about your offer</h1>
       {input('businessName', 'Business name', true)}
       {input('businessType', 'Type of business', true, 'Sweet shop, clinic, coaching class…')}
       <label className="block">
@@ -69,14 +69,14 @@ export default function NewVideo() {
         {select('aspectRatio', 'Shape', [['9:16', 'Vertical'], ['16:9', 'Horizontal']])}
         {select('tone', 'Tone', [['friendly', 'Friendly'], ['festive', 'Festive'], ['premium', 'Premium'], ['energetic', 'Energetic']])}
       </div>
-      <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4">
+      <fieldset className="space-y-3 rounded-lg border border-stone-200 p-4">
         <label className="flex items-center gap-2 text-sm font-medium">
           <input type="checkbox" name="endCard" defaultChecked /> Finish with a closing card (your name, message and contact)
         </label>
         {input('contact', 'Phone number or address on the card (optional)', false, '98765 43210 · Kothrud, Pune', 80)}
         <label className="block">
           <span className="label">Card colour</span>
-          <input className="h-10 w-20 rounded border border-slate-300" type="color" name="brandColor" defaultValue="#1f3a5f" />
+          <input className="h-10 w-20 rounded border border-stone-300" type="color" name="brandColor" defaultValue="#1f3a5f" />
         </label>
       </fieldset>
       <label className="block">

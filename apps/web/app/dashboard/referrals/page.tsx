@@ -52,11 +52,11 @@ export default function ReferralsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Refer &amp; earn</h1>
+      <h1 className="text-3xl font-extrabold tracking-tight">Refer &amp; earn</h1>
       {message.text && <p className={message.ok ? 'notice' : 'error'} role="status">{message.text}</p>}
 
       <div className="card space-y-2">
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-stone-600">
           {program.enabled
             ? `Earn ${program.commissionBps / 100}% (before GST) when someone you refer pays for a plan. ${program.holdDays ? `Earnings can be withdrawn ${program.holdDays} days after their payment.` : 'Earnings can be withdrawn as soon as they pay.'}`
             : 'The referral programme is not open yet. You can already share your link.'}
@@ -70,7 +70,7 @@ export default function ReferralsPage() {
             Copy
           </button>
         </div>
-        <p className="text-sm text-slate-500">Code {code} · {referredCount} signed up</p>
+        <p className="text-sm text-stone-500">Code {code} · {referredCount} signed up</p>
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
@@ -79,20 +79,20 @@ export default function ReferralsPage() {
           ['Being paid', summary.inPayoutPaise], ['Paid', summary.paidPaise],
         ].map(([label, value]) => (
           <div key={label} className="card">
-            <p className="text-sm text-slate-500">{label}</p>
+            <p className="text-sm text-stone-500">{label}</p>
             <p className="text-xl font-bold">{rupees(value as number)}</p>
           </div>
         ))}
       </div>
 
       {summary.availablePaise < 0 && (
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-stone-600">
           A payment you earned from was refunded after you had been paid. {rupees(-summary.availablePaise)} will be taken from your next earnings.
         </p>
       )}
 
       <div className="card space-y-3">
-        <h2 className="font-semibold">Payout details</h2>
+        <h2 className="text-lg font-bold">Payout details</h2>
         {payoutProfile && (
           <p className="text-sm">
             {payoutProfile.legalName} · PAN ending {payoutProfile.panLast4} · {payoutProfile.accountMasked} ·{' '}
@@ -112,13 +112,13 @@ export default function ReferralsPage() {
         >
           Withdraw {rupees(Math.max(summary.availablePaise, 0))}
         </button>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-stone-500">
           Minimum withdrawal {rupees(program.minPayoutPaise)}. TDS is deducted where the law requires it.
         </p>
       </div>
 
       <div className="card overflow-x-auto">
-        <h2 className="mb-3 font-semibold">Payout history</h2>
+        <h2 className="mb-3 text-lg font-bold">Payout history</h2>
         {payouts.data?.length ? (
           <table className="table">
             <thead><tr><th>Date</th><th className="max-sm:hidden">Amount</th><th className="max-sm:hidden">TDS</th><th>You receive</th><th>Status</th></tr></thead>
@@ -130,12 +130,12 @@ export default function ReferralsPage() {
                   <td className="max-sm:hidden">{rupees(p.tdsPaise)}</td>
                   <td>
                     {rupees(p.netPaise)}
-                    {p.tdsPaise > 0 && <span className="block text-xs text-slate-500 sm:hidden">after {rupees(p.tdsPaise)} TDS</span>}
+                    {p.tdsPaise > 0 && <span className="block text-xs text-stone-500 sm:hidden">after {rupees(p.tdsPaise)} TDS</span>}
                   </td>
                   <td>
                     {statusText[p.status] ?? p.status}
                     {(p.bankReference || p.failureReason) && (
-                      <span className="block text-xs break-all text-slate-500">{p.failureReason ?? `Ref ${p.bankReference}`}</span>
+                      <span className="block text-xs break-all text-stone-500">{p.failureReason ?? `Ref ${p.bankReference}`}</span>
                     )}
                   </td>
                 </tr>
@@ -143,7 +143,7 @@ export default function ReferralsPage() {
             </tbody>
           </table>
         ) : (
-          <p className="text-sm text-slate-500">No payouts yet.</p>
+          <p className="text-sm text-stone-500">No payouts yet.</p>
         )}
       </div>
     </div>

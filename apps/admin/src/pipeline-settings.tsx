@@ -47,7 +47,7 @@ export function PipelineSettings() {
               <option value="OMNI">Gemini Omni 1.2 Flash (clips up to 15 s, about $0.07 per second)</option>
               <option value="VEO">Veo 3.1 Lite (clips up to 8 s, about $0.05 per second)</option>
             </select>
-            <span className="mt-1 block text-xs text-slate-500">
+            <span className="mt-1 block text-xs text-stone-500">
               Scripts already written keep the model they were written for.
             </span>
           </label>

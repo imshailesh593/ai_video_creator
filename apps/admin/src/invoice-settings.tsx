@@ -34,7 +34,7 @@ export function InvoiceSettings() {
 
   return (
     <Page title="Invoice details">
-      <p className="text-sm text-slate-600">Customers cannot subscribe until the business name and address are filled in. Ask your CA to confirm these.</p>
+      <p className="text-sm text-stone-600">Customers cannot subscribe until the business name and address are filled in. Ask your CA to confirm these.</p>
       {message.text && <p className={message.ok ? 'notice' : 'error'}>{message.text}</p>}
       {settings && (
         <form onSubmit={save} className="card max-w-md space-y-4">

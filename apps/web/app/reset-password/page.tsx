@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { AuthLayout } from '../auth-layout';
 import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 
@@ -25,13 +26,13 @@ export default function Page() {
   }
 
   return (
-    <main className="mx-auto max-w-sm px-6 py-16">
-      <form onSubmit={submit} className="card space-y-4">
-        <h1 className="text-xl font-semibold">Choose a new password</h1>
+    <AuthLayout>
+      <form onSubmit={submit} className="card space-y-5 sm:p-8">
+        <h1 className="text-2xl font-extrabold tracking-tight">Choose a new password</h1>
         {done ? (
-          <p className="text-sm text-slate-600" role="status">
+          <p className="text-sm text-stone-600" role="status">
             Your password is changed.{' '}
-            <Link className="text-indigo-600 underline" href="/login">Sign in</Link>
+            <Link className="link" href="/login">Sign in</Link>
           </p>
         ) : (
           <>
@@ -52,6 +53,6 @@ export default function Page() {
           </>
         )}
       </form>
-    </main>
+    </AuthLayout>
   );
 }

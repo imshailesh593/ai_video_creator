@@ -1,6 +1,6 @@
 import { date, rupees } from '@avp/client';
 import { useTable } from '@refinedev/core';
-import { Page, Pager, useAction } from './ui';
+import { Page, Pager, Status, useAction } from './ui';
 
 interface Payout {
   id: string; status: string; grossPaise: number; tdsPaise: number; netPaise: number; createdAt: string;
@@ -53,16 +53,16 @@ export function Payouts() {
                 <td>{date(p.createdAt)}</td>
                 <td>
                   {p.user.name}
-                  <span className="block text-xs text-slate-500">{p.user.email}</span>
-                  <span className="block text-xs text-slate-500">PAN …{p.user.payoutProfile?.panLast4} · {p.user.payoutProfile?.accountMasked}</span>
+                  <span className="block text-xs text-stone-500">{p.user.email}</span>
+                  <span className="block text-xs text-stone-500">PAN …{p.user.payoutProfile?.panLast4} · {p.user.payoutProfile?.accountMasked}</span>
                 </td>
                 <td>{rupees(p.grossPaise)}</td>
                 <td>{p.status === 'REQUESTED' ? 'at approval' : rupees(p.tdsPaise)}</td>
                 <td>{p.status === 'REQUESTED' ? '—' : rupees(p.netPaise)}</td>
                 <td>
-                  {p.status}
-                  <span className="block text-xs text-slate-500">{p.failureReason ?? p.bankReference}</span>
-                  {p.providerStatus && <span className="block max-w-56 text-xs text-slate-400">Cashfree: {p.providerStatus}</span>}
+                  <Status value={p.status} />
+                  <span className="block text-xs text-stone-500">{p.failureReason ?? p.bankReference}</span>
+                  {p.providerStatus && <span className="block max-w-56 text-xs text-stone-400">Cashfree: {p.providerStatus}</span>}
                 </td>
                 <td className="space-x-2 whitespace-nowrap">
                   {p.status === 'REQUESTED' && (
@@ -92,7 +92,7 @@ export function Payouts() {
             ))}
           </tbody>
         </table>
-        {!result.data.length && !tableQuery.isLoading && <p className="p-3 text-sm text-slate-500">No payouts.</p>}
+        {!result.data.length && !tableQuery.isLoading && <p className="p-3 text-sm text-stone-500">No payouts.</p>}
         <Pager page={currentPage} pages={pageCount} go={setCurrentPage} />
       </div>
     </Page>

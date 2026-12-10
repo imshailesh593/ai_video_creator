@@ -27,6 +27,16 @@ export function useAction() {
   return { run, error, busy };
 }
 
+const tones: Record<string, string> = {
+  ACTIVE: 'good', COMPLETED: 'good', PAID: 'good', Yes: 'good',
+  REQUESTED: 'warn', APPROVED: 'warn', PROCESSING: 'warn', QUEUED: 'warn', GENERATING: 'warn', STITCHING: 'warn',
+  SUSPENDED: 'bad', FAILED: 'bad', BLOCKED: 'bad', REJECTED: 'bad', REVERSED: 'bad',
+};
+
+export function Status({ value }: { value: string }) {
+  return <span className={`badge badge-${tones[value] ?? 'plain'}`}>{value}</span>;
+}
+
 export function Pager({ page, pages, go }: { page: number; pages: number; go: (page: number) => void }) {
   return (
     <div className="mt-3 flex items-center gap-2 text-sm">
@@ -40,8 +50,8 @@ export function Pager({ page, pages, go }: { page: number; pages: number; go: (p
 export function Page({ title, error, actions, children }: { title: string; error?: string; actions?: ReactNode; children: ReactNode }) {
   return (
     <section className="space-y-4">
-      <div className="flex items-center gap-3">
-        <h1 className="mr-auto text-2xl font-semibold">{title}</h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="mr-auto text-2xl font-bold tracking-tight">{title}</h1>
         {actions}
       </div>
       {error && <p className="error" role="alert">{error}</p>}

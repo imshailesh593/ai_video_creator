@@ -1,5 +1,5 @@
 import { useTable } from '@refinedev/core';
-import { Page, Pager, useAction } from './ui';
+import { Page, Pager, Status, useAction } from './ui';
 
 interface Render {
   id: string; title: string; email: string | null; resolution: string; videoModel: 'VEO' | 'OMNI'; status: string; error: string | null;
@@ -42,12 +42,12 @@ export function Renders() {
             {result.data.map((r) => (
               <tr key={r.id}>
                 <td className="whitespace-nowrap">{new Date(r.createdAt).toLocaleString('en-IN')}</td>
-                <td>{r.title}<span className="block text-xs text-slate-500">{r.email}</span></td>
+                <td>{r.title}<span className="block text-xs text-stone-500">{r.email}</span></td>
                 <td>{r.resolution}</td>
                 <td>{r.videoModel === 'VEO' ? 'Veo 3.1 Lite' : 'Gemini Omni'}</td>
                 <td>{r.creditCost}</td>
                 <td>
-                  {r.status} <span className="text-xs text-slate-500">{r.clipsDone}/{r.clipsTotal} clips</span>
+                  <Status value={r.status} /> <span className="text-xs whitespace-nowrap text-stone-500">{r.clipsDone}/{r.clipsTotal} clips</span>
                   {r.error && <span className="block max-w-xs text-xs text-red-700">{r.error}</span>}
                 </td>
                 <td>
@@ -61,7 +61,7 @@ export function Renders() {
             ))}
           </tbody>
         </table>
-        {!result.data.length && !tableQuery.isLoading && <p className="p-3 text-sm text-slate-500">No videos.</p>}
+        {!result.data.length && !tableQuery.isLoading && <p className="p-3 text-sm text-stone-500">No videos.</p>}
         <Pager page={currentPage} pages={pageCount} go={setCurrentPage} />
       </div>
     </Page>

@@ -24,13 +24,13 @@ export function Switches() {
 
   return (
     <Page title="Feature switches" error={error}>
-      <p className="text-sm text-slate-600">Use these to pause a part of the service without a release. Changes take effect at once and are written to the audit log.</p>
-      <div className="card max-w-2xl divide-y divide-slate-100">
+      <p className="text-sm text-stone-600">Use these to pause a part of the service without a release. Changes take effect at once and are written to the audit log.</p>
+      <div className="card max-w-2xl divide-y divide-stone-100">
         {flags?.map((flag) => (
           <div key={flag.key} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
             <div className="mr-auto">
               <p className="font-medium">{flag.label}</p>
-              <p className="text-sm text-slate-600">{flag.help}</p>
+              <p className="text-sm text-stone-600">{flag.help}</p>
             </div>
             <span className={flag.enabled ? 'text-sm font-semibold text-green-700' : 'text-sm font-semibold text-red-700'}>{flag.enabled ? 'On' : 'Off'}</span>
             <button className="btn-quiet" onClick={() => void toggle(flag)}>{flag.enabled ? 'Turn off' : 'Turn on'}</button>

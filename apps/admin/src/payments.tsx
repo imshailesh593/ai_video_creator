@@ -36,11 +36,11 @@ export function Payments() {
                 <td>{rupees(p.taxPaise)}</td>
                 <td>
                   {rupees(p.refundedPaise)}
-                  {p.pendingRefundPaise > 0 && <span className="block text-xs text-slate-500">{rupees(p.pendingRefundPaise)} processing</span>}
+                  {p.pendingRefundPaise > 0 && <span className="block text-xs text-stone-500">{rupees(p.pendingRefundPaise)} processing</span>}
                 </td>
                 <td>
                   {p.invoices.map((i) => (
-                    <button key={i.id} className="block text-sm text-indigo-600 underline" onClick={() => api.download(`/admin/invoices/${i.id}/pdf`, `${i.number.replaceAll('/', '-')}.pdf`)}>
+                    <button key={i.id} className="block text-sm text-brand-700 underline" onClick={() => api.download(`/admin/invoices/${i.id}/pdf`, `${i.number.replaceAll('/', '-')}.pdf`)}>
                       {i.number}
                     </button>
                   ))}
@@ -54,7 +54,7 @@ export function Payments() {
             ))}
           </tbody>
         </table>
-        {!result.data.length && !tableQuery.isLoading && <p className="p-3 text-sm text-slate-500">No payments yet.</p>}
+        {!result.data.length && !tableQuery.isLoading && <p className="p-3 text-sm text-stone-500">No payments yet.</p>}
         <Pager page={currentPage} pages={pageCount} go={setCurrentPage} />
       </div>
     </Page>

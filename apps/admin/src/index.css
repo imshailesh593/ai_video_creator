@@ -1,1 +1,6 @@
 @import '@avp/client/theme.css';
+@import '@fontsource-variable/inter';
+
+:root {
+  --font-body: 'Inter Variable';
+}

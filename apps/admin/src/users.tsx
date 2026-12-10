@@ -1,6 +1,6 @@
 import { date } from '@avp/client';
 import { useTable } from '@refinedev/core';
-import { Page, Pager, useAction } from './ui';
+import { Page, Pager, Status, useAction } from './ui';
 
 interface User {
   id: string; name: string | null; email: string | null; role: string; status: string; createdAt: string;
@@ -44,8 +44,8 @@ export function Users() {
               <tr key={u.id}>
                 <td>
                   {u.name}
-                  <span className="block text-xs text-slate-500">{u.email}{u.role === 'ADMIN' && ' · admin'}</span>
-                  {u.referredBy && <span className="block text-xs text-slate-500">referred by {u.referredBy.email}</span>}
+                  <span className="block text-xs text-stone-500">{u.email}{u.role === 'ADMIN' && ' · admin'}</span>
+                  {u.referredBy && <span className="block text-xs text-stone-500">referred by {u.referredBy.email}</span>}
                 </td>
                 <td>{date(u.createdAt)}</td>
                 <td>{u.wallet?.balance ?? 0}</td>
@@ -54,7 +54,7 @@ export function Users() {
                   {u.payoutProfile ? (
                     <>
                       {u.payoutProfile.legalName}
-                      <span className="block text-xs text-slate-500">PAN …{u.payoutProfile.panLast4} · {u.payoutProfile.accountMasked}</span>
+                      <span className="block text-xs text-stone-500">PAN …{u.payoutProfile.panLast4} · {u.payoutProfile.accountMasked}</span>
                       {u.payoutProfile.verifiedAt ? (
                         <span className="text-xs text-green-700">Verified</span>
                       ) : (
@@ -68,7 +68,7 @@ export function Users() {
                     </>
                   ) : '—'}
                 </td>
-                <td>{u.status}</td>
+                <td><Status value={u.status} /></td>
                 <td className="space-x-2 whitespace-nowrap">
                   <button className="btn-quiet" disabled={busy} onClick={() => adjust(u)}>Credits</button>
                   <button

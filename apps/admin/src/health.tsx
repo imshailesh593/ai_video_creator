@@ -26,13 +26,13 @@ export function SystemHealth() {
           <p className={`rounded-lg px-4 py-3 text-sm font-medium ${colour[report.level]}`} role="status">
             {report.level === 'ok' ? 'Everything is working.' : report.level === 'warn' ? 'Something needs a look.' : 'Something is wrong.'}
           </p>
-          <div className="card divide-y divide-slate-100">
+          <div className="card divide-y divide-stone-100">
             {report.checks.map((c) => (
               <div key={c.name} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
                 <span className={`mt-0.5 w-20 shrink-0 rounded px-2 py-0.5 text-center text-xs font-semibold ${colour[c.level]}`}>{word[c.level]}</span>
                 <div>
                   <p className="font-medium">{c.name}</p>
-                  <p className="text-sm text-slate-600">{c.detail}</p>
+                  <p className="text-sm text-stone-600">{c.detail}</p>
                 </div>
               </div>
             ))}
