@@ -65,7 +65,7 @@ export function Plans() {
         <form key={plan?.id ?? 'new'} onSubmit={save} className="card grid max-w-xl gap-3 md:grid-cols-2">
           <h2 className="font-semibold md:col-span-2">{plan ? `Edit ${plan.name}` : 'New plan'}</h2>
           {input('name', 'Name', plan?.name)}
-          {input('code', 'Code', plan?.code, { pattern: '[a-z0-9-]{2,30}' })}
+          {input('code', 'Code', plan?.code, { pattern: '[a-z0-9\\-]{2,30}' })}
           {input('price', 'Monthly price in ₹, GST included', plan ? plan.pricePaise / 100 : undefined, { type: 'number', min: 1, max: 15000, step: '0.01' })}
           {input('gst', 'GST %', plan ? plan.gstRateBps / 100 : 18, { type: 'number', min: 0, max: 28, step: '0.01' })}
           {input('monthlyCredits', 'Credits per month', plan?.monthlyCredits, { type: 'number', min: 0 })}

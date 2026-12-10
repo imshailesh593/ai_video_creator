@@ -25,7 +25,7 @@ export default function Overview() {
         <p className="text-sm text-slate-500">Credits</p>
         <p className="text-3xl font-bold">{me.data.credits}</p>
       </div>
-      <div className="card">
+      <div className="card overflow-x-auto">
         <h2 className="mb-3 font-semibold">Credit history</h2>
         {ledger.data?.length ? (
           <table className="table">

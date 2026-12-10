@@ -75,7 +75,8 @@ export function Users() {
                     className="btn-quiet" disabled={busy}
                     onClick={() => {
                       const status = u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
-                      if (window.confirm(`Set ${u.email} to ${status}?`)) void run('PATCH', `/admin/users/${u.id}`, { status });
+                      const warning = status === 'SUSPENDED' ? ' Any paid plan is cancelled, and reactivating does not bring it back.' : '';
+                      if (window.confirm(`Set ${u.email} to ${status}?${warning}`)) void run('PATCH', `/admin/users/${u.id}`, { status });
                     }}
                   >
                     {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}

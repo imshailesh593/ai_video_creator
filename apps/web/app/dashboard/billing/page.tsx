@@ -145,6 +145,11 @@ export default function BillingPage() {
         <div>
           <h2 className="mb-2 font-semibold">Choose a plan</h2>
           {!profile && <p className="mb-2 text-sm text-slate-600">Save your billing details first.</p>}
+          {access && (
+            <p className="mb-2 text-sm text-slate-600">
+              You still have time on your current plan. Subscribing now charges a new month today and starts it at once.
+            </p>
+          )}
           {plans.data?.length === 0 && <p className="text-sm text-slate-500">Plans are coming soon.</p>}
           <div className="grid gap-4 md:grid-cols-3">
             {plans.data?.map((p) => (
@@ -166,13 +171,16 @@ export default function BillingPage() {
         <h2 className="mb-2 font-semibold">Invoices</h2>
         {!invoices.length ? <p className="text-sm text-slate-500">No payments yet.</p> : (
           <table className="table">
-            <thead><tr><th>Date</th><th>Number</th><th>Type</th><th>Amount</th><th /></tr></thead>
+            <thead><tr><th className="max-sm:hidden">Date</th><th>Number</th><th className="max-sm:hidden">Type</th><th>Amount</th><th /></tr></thead>
             <tbody>
               {invoices.map((i) => (
                 <tr key={i.id}>
-                  <td>{date(i.issuedAt)}</td>
-                  <td>{i.number}</td>
-                  <td>{i.kind === 'INVOICE' ? 'Payment' : 'Refund'}</td>
+                  <td className="max-sm:hidden">{date(i.issuedAt)}</td>
+                  <td>
+                    {i.number}
+                    <span className="block text-xs text-slate-500 sm:hidden">{date(i.issuedAt)} · {i.kind === 'INVOICE' ? 'Payment' : 'Refund'}</span>
+                  </td>
+                  <td className="max-sm:hidden">{i.kind === 'INVOICE' ? 'Payment' : 'Refund'}</td>
                   <td>{rupees(i.totalPaise)}</td>
                   <td>
                     <button className="btn-quiet" onClick={() => run(() => api.download(`/billing/invoices/${i.id}/pdf`, `${i.number.replaceAll('/', '-')}.pdf`))}>
