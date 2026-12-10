@@ -15,6 +15,8 @@ import { DB, EMAIL } from '../http/tokens.js';
 import { decrypt, encrypt, randomToken, referralCode, sha256 } from './crypto.js';
 import { newTotpSecret, verifyTotp } from './totp.js';
 
+const adminSkips2fa = (user: User) => user.role === 'ADMIN' && config().ADMIN_2FA === 'off';
+
 const ACCESS_TTL = '15m';
 const REFRESH_MS = 30 * 86_400_000;
 const ADMIN_REFRESH_MS = 12 * 3_600_000;
@@ -88,8 +90,9 @@ export class AuthService {
     const user = await this.verifyPassword(email, password);
     const keys = await this.db.webAuthnCredential.count({ where: { userId: user.id } });
 
+    const skip = adminSkips2fa(user);
     let mfa = false;
-    if (user.totpEnabledAt || keys > 0) {
+    if (!skip && (user.totpEnabledAt || keys > 0)) {
       if (!totp || !user.totpEnabledAt) {
         throw new UnauthorizedException({
           code: 'MFA_REQUIRED',
@@ -101,7 +104,7 @@ export class AuthService {
       mfa = true;
     }
     await this.db.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
-    return { ...(await this.issue(user, mfa)), totpSetupRequired: user.role === 'ADMIN' && !user.totpEnabledAt && keys === 0 };
+    return { ...(await this.issue(user, mfa)), totpSetupRequired: !skip && user.role === 'ADMIN' && !user.totpEnabledAt && keys === 0 };
   }
 
   /** For the other sign-in route (a security key), which has already checked the password and the key. */
@@ -252,7 +255,8 @@ export class AuthService {
       const user = await this.db.user.findUnique({ where: { id: payload.sub! } });
       if (!user || user.status !== 'ACTIVE') throw new Error('inactive');
       const hasFactor = user.totpEnabledAt !== null || (await this.db.webAuthnCredential.count({ where: { userId: user.id } })) > 0;
-      return { id: user.id, role: user.role, mfa: payload.mfa === true && hasFactor };
+      // Decided per request, so turning 2FA back on also covers sessions already open.
+      return { id: user.id, role: user.role, mfa: adminSkips2fa(user) || (payload.mfa === true && hasFactor) };
     } catch {
       throw new UnauthorizedException('Please sign in again');
     }

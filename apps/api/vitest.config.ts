@@ -8,7 +8,7 @@ export default defineConfig({
   // SWC emits the decorator metadata NestJS needs.
   plugins: [swc.vite({ module: { type: 'es6' } })],
   test: {
-    env: { DATABASE_URL: TEST_DATABASE_URL },
+    env: { DATABASE_URL: TEST_DATABASE_URL, ADMIN_2FA: 'on' }, // whatever .env says
     globalSetup: ['test/global-setup.ts'],
     setupFiles: ['dotenv/config'],
     // Test files share one database, so they must not run in parallel.

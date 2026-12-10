@@ -27,6 +27,9 @@ const schema = z.object({
   // Hardware keys are tied to this address: the keys only work on the admin panel's own domain.
   ADMIN_URL: z.url().default('http://localhost:3001'),
 
+  // off lets admins in with only a password, for local development. Production refuses it.
+  ADMIN_2FA: z.enum(['on', 'off']).default('on'),
+
   // Payouts is a separate Cashfree product with its own keys.
   PAYOUTS: z.enum(['off', 'fake', 'cashfree-sandbox', 'cashfree-production']).default('fake'),
   CASHFREE_PAYOUT_CLIENT_ID: z.string().default(''),
@@ -58,6 +61,7 @@ export function config() {
   if (isProduction() && (env.STORAGE === 'local' || env.QUEUE === 'local')) {
     throw new Error('Production needs STORAGE=r2 and QUEUE=cloud-tasks');
   }
+  if (isProduction() && env.ADMIN_2FA === 'off') throw new Error('Production requires admin 2FA');
   if (isProduction() && env.PAYMENTS === 'fake') throw new Error('Production cannot use fake payments');
   if (isProduction() && env.PAYOUTS === 'fake') throw new Error('Production cannot use fake payouts (use PAYOUTS=off)');
   if (isProduction() && env.EMAIL === 'console') throw new Error('Production cannot log emails (use smtp or off)');
