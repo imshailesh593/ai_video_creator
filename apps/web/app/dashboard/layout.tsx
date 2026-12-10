@@ -53,11 +53,11 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               <LogOut className="size-4" aria-hidden />Sign out
             </button>
           </div>
-          <nav className="-mb-px flex gap-1 overflow-x-auto">
+          <nav className="-mb-px flex justify-between gap-1 overflow-x-auto sm:justify-start">
             {tabs.map(({ href, label, icon: Icon }) => (
               <Link
                 key={href} href={href} aria-current={active(href) ? 'page' : undefined}
-                className={`flex shrink-0 items-center gap-2 border-b-2 px-2.5 py-2.5 text-sm font-semibold whitespace-nowrap sm:px-3.5 ${active(href) ? 'border-brand-600 text-brand-700' : 'border-transparent text-stone-500 hover:text-ink-900'}`}
+                className={`flex shrink-0 items-center gap-2 border-b-2 px-0.5 py-2.5 text-sm font-semibold whitespace-nowrap sm:px-3.5 ${active(href) ? 'border-brand-600 text-brand-700' : 'border-transparent text-stone-500 hover:text-ink-900'}`}
               >
                 <Icon className="hidden size-4 sm:block" aria-hidden />{label}
               </Link>

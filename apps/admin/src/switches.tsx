@@ -33,7 +33,7 @@ export function Switches() {
               <p className="text-sm text-stone-600">{flag.help}</p>
             </div>
             <span className={flag.enabled ? 'text-sm font-semibold text-green-700' : 'text-sm font-semibold text-red-700'}>{flag.enabled ? 'On' : 'Off'}</span>
-            <button className="btn-quiet" onClick={() => void toggle(flag)}>{flag.enabled ? 'Turn off' : 'Turn on'}</button>
+            <button className="btn-quiet shrink-0 whitespace-nowrap" onClick={() => void toggle(flag)}>{flag.enabled ? 'Turn off' : 'Turn on'}</button>
           </div>
         ))}
       </div>

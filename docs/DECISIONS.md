@@ -135,5 +135,6 @@ Read against what is built. Items marked **decide** need the client or you befor
 - Changing plan in one step, and attaching invoice PDFs to emails
 - Android app (native Kotlin per the revised SOW; Android Studio is not installed on the development machine)
 - Google Cloud deployment, Cloudflare WAF; check client IP forwarding for rate limits behind the proxies
+- Security headers for the admin panel: its host must send `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff` and HSTS (the website and API already send their own)
 - Cloud Tasks and R2 code is written but has not run against real accounts
 - Cleanup of finished videos and unused uploads in storage (raw clips are deleted after 30 days)
