@@ -42,6 +42,10 @@ const schema = z.object({
   EMAIL_FROM: z.string().default(''), // blank = the SMTP user
   EMAIL_FROM_NAME: z.string().default('AI Video'),
 
+  // Alerts to the Android app. fcm needs the Firebase project id.
+  PUSH: z.enum(['off', 'console', 'fcm']).default('off'),
+  FIREBASE_PROJECT_ID: z.string().default(''),
+
   QUEUE: z.enum(['local', 'cloud-tasks']).default('local'),
   CLOUD_TASKS_QUEUE: z.string().default(''), // projects/P/locations/L/queues/Q
   API_INTERNAL_URL: z.string().default(''), // public URL of this service
@@ -57,5 +61,6 @@ export function config() {
   if (isProduction() && env.PAYMENTS === 'fake') throw new Error('Production cannot use fake payments');
   if (isProduction() && env.PAYOUTS === 'fake') throw new Error('Production cannot use fake payouts (use PAYOUTS=off)');
   if (isProduction() && env.EMAIL === 'console') throw new Error('Production cannot log emails (use smtp or off)');
+  if (isProduction() && env.PUSH === 'console') throw new Error('Production cannot log push alerts (use fcm or off)');
   return env;
 }

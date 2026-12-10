@@ -43,6 +43,13 @@
 - Customers are emailed about payments and refunds, videos ready or failed, payout results and password changes.
 - These are saved with the event and sent by a job, retried 5 times and dropped after two days. A repeat is possible if the process dies mid-send.
 
+## App alerts (push) as built
+
+- The app registers its Firebase token with `PUT /me/devices` (`{ token, platform }`) and removes it with `DELETE /me/devices` before signing out.
+- Alerts go out for payments and refunds, videos ready or failed, and payout results, through the same scheduled job as email (`email-sync`). Each carries `data.screen` (`videos/<project id>`, `billing` or `referrals`) for the app to open.
+- Retried 4 times and dropped after a day. A phone that removed the app is forgotten. A password reset removes all of a customer's phones.
+- Set `PUSH=fcm` and `FIREBASE_PROJECT_ID`, and give the Cloud Run service account permission to send (role: Firebase Cloud Messaging API Admin). No key file is stored.
+
 ## Revised SOW (received 9 December 2026): what changes
 
 Read against what is built. Items marked **decide** need the client or you before work starts.
@@ -60,7 +67,7 @@ Read against what is built. Items marked **decide** need the client or you befor
 | Client webmail, not a paid email API | Done (SMTP) | None |
 | Zero OTP, email and password only | Same | None, and mobile OTP is dropped from the list |
 | Admin: feature flags, site settings, MRR and accounting, system health, hardware-key 2FA | **All built.** Switches (sign-ups, new subscriptions, payout requests), site settings with a customer banner, MRR and monthly accounts with invoice CSV, a health page, and security keys beside the authenticator app | Try a real hardware key on the live admin address; have the CA check the accounting figures |
-| Native Kotlin Android app; FCM push alerts | Not built | Separate project; needs Android Studio |
+| Native Kotlin Android app; FCM push alerts | **Push: server side built, not run against Firebase. App: not built** | Create the Firebase project; install Android Studio and build the app |
 | **"Multi-tier" affiliate referrals** | One level, as you chose | **decide.** Still needs a written change, or the SOW needs correcting |
 | Double-entry credit ledger | Append-only signed ledger | Confirm that is enough |
 | Next.js 15 | Next.js 16 | Needs a written change |
@@ -124,9 +131,9 @@ Read against what is built. Items marked **decide** need the client or you befor
 ## Not built yet
 
 - Payouts to bank accounts (UPI only), and TDS certificates / quarterly return export
-- Push alerts (Firebase), 2FA recovery codes, hardware-key 2FA
+- 2FA recovery codes
 - Changing plan in one step, and attaching invoice PDFs to emails
 - Android app (native Kotlin per the revised SOW; Android Studio is not installed on the development machine)
-- Google Cloud deployment, backups, Cloudflare WAF; check client IP forwarding for rate limits behind the proxies
+- Google Cloud deployment, Cloudflare WAF; check client IP forwarding for rate limits behind the proxies
 - Cloud Tasks and R2 code is written but has not run against real accounts
-- Cleanup rules for old videos and unused uploads in storage
+- Cleanup of finished videos and unused uploads in storage (raw clips are deleted after 30 days)

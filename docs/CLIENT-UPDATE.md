@@ -32,13 +32,13 @@ The website, the customer area and the admin panel are built and working end to 
 
 ## How well it has been tested
 
-Over 140 automated checks cover the money rules (credits, invoices, refunds, commission, TDS), sign-in security and the video steps. We have also walked through the customer and admin screens in a real browser. All of it passes.
+150 automated checks cover the money rules (credits, invoices, refunds, commission, TDS), sign-in security and the video steps. We have also walked through the customer and admin screens in a real browser. All of it passes.
 
 **Not yet tested with the real services:** Google Gemini and Veo, Google text-to-speech (especially the Marathi voice), Cashfree payments and payouts, Cloudflare R2 storage, and your webmail. Until then, a video's look and a voice's quality are unknown. We expect small fixes once real accounts are connected.
 
 ## Not built yet
 
-- The Android app and push notifications.
+- The Android app. Our side of phone notifications is ready, but nothing can receive them until the app exists, and it has not been tried with Firebase.
 - The iOS app (optional in the scope).
 - Running the video joining step as a separate Google Cloud job. It currently runs inside the video service, which works but is not what the scope describes.
 
@@ -58,6 +58,7 @@ Over 140 automated checks cover the money rules (credits, invoices, refunds, com
 | Cashfree test keys for subscriptions and for payouts | To try real payments and payouts before going live |
 | Google Gemini key, and Google Cloud access with text-to-speech turned on | To make real videos and voices |
 | Cloudflare R2 storage access | To store videos and backups |
+| A Firebase project (free), with access for us | To send notifications to the Android app |
 | Webmail details (server, address, password, daily sending limit) | To send customer emails |
 | Business name, address, GSTIN and plan prices | Needed before anyone can pay |
 | Your chartered accountant's confirmation of the invoice format, the GST code and TDS rules | These figures must be right before launch; our settings are sensible defaults |

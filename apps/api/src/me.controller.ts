@@ -1,5 +1,5 @@
 import {
-  Body, ConflictException, Controller, Get, Inject, Post, Put, ServiceUnavailableException, UseGuards,
+  Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, Post, Put, ServiceUnavailableException, UseGuards,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -12,7 +12,10 @@ import { Zod } from './http/validation.js';
 import { PayoutError } from './payouts/errors.js';
 import { beneficiaryName, type PayoutGateway } from './payouts/gateway.js';
 import { requestPayout } from './payouts/payouts.js';
+import { removeDevice, saveDevice } from './push/push.js';
 import { earningsSummary } from './referrals/commissions.js';
+
+const deviceBody = z.object({ token: z.string().min(20).max(4096), platform: z.enum(['android', 'ios']).default('android') });
 
 const profileBody = z.object({
   legalName: z.string().trim().min(2).max(100).regex(/^[A-Za-z][A-Za-z .']*$/, 'Enter the name in English letters, as on your PAN'),
@@ -35,6 +38,20 @@ export class MeController {
       id, name: user.name, email: user.email, role: user.role, credits: user.wallet?.balance ?? 0,
       emailVerified: user.emailVerifiedAt !== null,
     };
+  }
+
+  /** The app calls this after sign-in and whenever Firebase gives it a new token. */
+  @Put('me/devices')
+  @HttpCode(204)
+  addDevice(@CurrentUser() { id }: Principal, @Body(new Zod(deviceBody)) body: z.infer<typeof deviceBody>) {
+    return saveDevice(this.db, id, body.token, body.platform);
+  }
+
+  /** The app calls this before signing out. */
+  @Delete('me/devices')
+  @HttpCode(204)
+  dropDevice(@CurrentUser() { id }: Principal, @Body(new Zod(deviceBody)) body: z.infer<typeof deviceBody>) {
+    return removeDevice(this.db, id, body.token);
   }
 
   @Get('me/credits')

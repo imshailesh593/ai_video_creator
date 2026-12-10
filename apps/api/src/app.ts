@@ -19,10 +19,11 @@ import { ErrorFilter } from './http/errors.js';
 import { AdminGuard, AuthGuard } from './http/guards.js';
 import { WebAuthnService } from './auth/webauthn.js';
 import { AdminToolsController, SiteController } from './admin/tools.controller.js';
-import { AI, DB, EMAIL, GATEWAY, PAYOUT_GATEWAY, QUEUE, STORAGE } from './http/tokens.js';
+import { AI, DB, EMAIL, GATEWAY, PAYOUT_GATEWAY, PUSH, QUEUE, STORAGE } from './http/tokens.js';
 import { MeController } from './me.controller.js';
 import { CashfreePayoutGateway, FakePayoutGateway, OffPayoutGateway, type PayoutGateway } from './payouts/gateway.js';
 import { PayoutWebhookController } from './payouts/payout-webhook.controller.js';
+import { ConsolePush, FcmSender, OffPush, type PushSender } from './push/sender.js';
 import { HttpAiClient, type AiClient } from './videos/ai-client.js';
 import { CloudTasksQueue, LocalQueue, type RenderQueue } from './videos/queue.js';
 import { RenderRunner } from './videos/runner.js';
@@ -82,6 +83,13 @@ function createEmailSender(): EmailSender {
   return new SmtpSender(env.SMTP_HOST, env.SMTP_PORT, user, env.SMTP_PASSWORD, env.EMAIL_FROM || user, env.EMAIL_FROM_NAME);
 }
 
+function createPushSender(): PushSender {
+  const env = config();
+  if (env.PUSH === 'console') return new ConsolePush();
+  if (env.PUSH === 'off') return new OffPush();
+  return new FcmSender(env.FIREBASE_PROJECT_ID);
+}
+
 /** Tests swap out the outside world. */
 export interface Overrides {
   ai?: AiClient;
@@ -89,6 +97,7 @@ export interface Overrides {
   gateway?: PaymentGateway;
   payoutGateway?: PayoutGateway;
   email?: EmailSender;
+  push?: PushSender;
 }
 
 @Module({})
@@ -118,6 +127,7 @@ class AppModule implements OnApplicationShutdown {
         { provide: GATEWAY, useFactory: () => overrides.gateway ?? createGateway() },
         { provide: PAYOUT_GATEWAY, useFactory: () => overrides.payoutGateway ?? createPayoutGateway() },
         { provide: EMAIL, useFactory: () => overrides.email ?? createEmailSender() },
+        { provide: PUSH, useFactory: () => overrides.push ?? createPushSender() },
         { provide: QUEUE, useFactory: () => overrides.queue ?? createQueue() },
         RenderRunner, AuthService, WebAuthnService, AuthGuard, AdminGuard,
       ],

@@ -4,18 +4,20 @@
  * least once. Never queue anything secret here: reset links are sent directly.
  */
 import type { Db, Tx } from '../db.js';
+import { queuePush, type Alert } from '../push/push.js';
 import type { EmailSender } from './sender.js';
 
 const RETRY_MINUTES = [1, 5, 30, 120, 720];
 /** News older than this is not worth sending. */
 const STALE_MS = 2 * 86_400_000;
 
-/** Queuing the same `key` again does nothing. */
-export async function queueEmail(tx: Tx, userId: string, key: string, message: { subject: string; text: string }) {
+/** Queuing the same `key` again does nothing. A message with `push` also alerts the customer's phones. */
+export async function queueEmail(tx: Tx, userId: string, key: string, message: { subject: string; text: string; push?: Alert }) {
   await tx.email.createMany({
     data: [{ userId, dedupeKey: key, subject: message.subject, body: message.text }],
     skipDuplicates: true,
   });
+  if (message.push) await queuePush(tx, userId, key, message.subject, message.push);
 }
 
 export async function flushEmails(db: Db, sender: EmailSender, limit = 50) {

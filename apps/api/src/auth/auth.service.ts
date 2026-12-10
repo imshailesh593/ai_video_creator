@@ -222,6 +222,7 @@ export class AuthService {
       await tx.user.update({ where: { id: user.id }, data: { passwordHash, failedLogins: 0, lockedUntil: null } });
       await tx.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
       await tx.passwordReset.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } });
+      await tx.deviceToken.deleteMany({ where: { userId: user.id } }); // signed-out phones get no more alerts
       await queueEmail(tx, user.id, `password:${tokenHash}`, passwordChanged());
     });
   }

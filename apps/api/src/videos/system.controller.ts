@@ -11,9 +11,10 @@ import type { PayoutGateway } from '../payouts/gateway.js';
 import { reconcilePayouts } from '../payouts/transfers.js';
 import type { Db } from '../db.js';
 import { recordTask } from '../admin/tasks.js';
-import { flushEmails } from '../email/outbox.js';
+import { flushNotifications } from '../email/notify.js';
 import type { EmailSender } from '../email/sender.js';
-import { DB, EMAIL, GATEWAY, PAYOUT_GATEWAY, STORAGE } from '../http/tokens.js';
+import type { PushSender } from '../push/sender.js';
+import { DB, EMAIL, GATEWAY, PAYOUT_GATEWAY, PUSH, STORAGE } from '../http/tokens.js';
 import { Zod } from '../http/validation.js';
 import { RenderRunner } from './runner.js';
 import { deleteOldClips } from './retention.js';
@@ -36,14 +37,15 @@ export class TasksController {
     @Inject(PAYOUT_GATEWAY) private readonly payouts: PayoutGateway,
     @Inject(EMAIL) private readonly email: EmailSender,
     @Inject(STORAGE) private readonly storage: Storage,
+    @Inject(PUSH) private readonly push: PushSender,
   ) {}
 
-  /** Sends queued notification emails. Schedule every minute. */
+  /** Sends queued notification emails and app alerts. Schedule every minute. */
   @Post('email-sync')
   @HttpCode(200)
   emailSync(@Headers('x-task-secret') secret: string) {
     assertTaskSecret(secret);
-    return recordTask(this.db, 'email-sync', () => flushEmails(this.db, this.email));
+    return recordTask(this.db, 'email-sync', () => flushNotifications(this.db, this.email, this.push));
   }
 
   /** Catches missed payout webhooks and bank returns. Schedule every 15 minutes. */

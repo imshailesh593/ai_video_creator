@@ -30,6 +30,7 @@ model User {
   passwordHash String?
   emailVerifiedAt DateTime? // needed before a referral payout
   role         Role       @default(CUSTOMER)
+  pushes       Push[]
   status       UserStatus @default(ACTIVE)
   // Admin accounts must enrol TOTP before any admin endpoint is usable.
   totpSecretEnc String?
@@ -108,6 +109,23 @@ model EmailVerification {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+
+// Alerts waiting to be sent to those phones.
+model Push {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @db.Uuid
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dedupeKey     String    @unique
+  title         String
+  body          String
+  screen        String
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  sentAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([sentAt, nextAttemptAt])
 }
 
 // Notification outbox. Nothing secret is stored here.
